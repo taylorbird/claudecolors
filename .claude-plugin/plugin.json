@@ -1,0 +1,8 @@
+{
+  "name": "claudecolors",
+  "version": "0.1.0",
+  "description": "Redraws Claude's replies in the terminal with color that carries meaning: verified/inferred/unknown, decision and disagreement callouts, status words, headings, boxed tables.",
+  "author": { "name": "taylorbird" },
+  "license": "MIT",
+  "repository": "https://github.com/taylorbird/claudecolors"
+}

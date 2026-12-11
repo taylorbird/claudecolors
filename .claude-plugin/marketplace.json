@@ -1,0 +1,13 @@
+{
+  "name": "claudecolors",
+  "description": "Color-by-meaning rendering of Claude's replies in the terminal.",
+  "owner": {
+    "name": "taylorbird"
+  },
+  "plugins": [
+    {
+      "name": "claudecolors",
+      "source": "./"
+    }
+  ]
+}
