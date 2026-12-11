@@ -14,7 +14,7 @@ export type Theme = {
 }
 
 export const THEMES = {
-  default: {
+  classic: {
     epistemic: { verified: '#4ec96b', inferred: '#e8a33d', unknown: '#8a8f98' },
     heading: { major: '#7aa2f7', minor: '#89b4fa' },
     inline: { bold: '#f5a6d8', code: '#b4befe' },
@@ -40,16 +40,19 @@ export const THEMES = {
 } satisfies Record<string, Theme>
 
 export type ThemeName = keyof typeof THEMES
+// The theme a session starts with until /colors theme picks another.
+export const DEFAULT_THEME: ThemeName = 'after-hours'
+
 export const isThemeName = (name: unknown): name is ThemeName =>
   typeof name === 'string' && Object.hasOwn(THEMES, name)
 
 // The colors in use. Every module reads these objects, so switching the
 // theme rewrites their fields in place.
-export const EPISTEMIC = { ...THEMES.default.epistemic }
-export const HEADING = { ...THEMES.default.heading }
-export const INLINE = { ...THEMES.default.inline }
-export const TABLE = { ...THEMES.default.table }
-export const STATUS = { ...THEMES.default.status }
+export const EPISTEMIC = { ...THEMES[DEFAULT_THEME].epistemic }
+export const HEADING = { ...THEMES[DEFAULT_THEME].heading }
+export const INLINE = { ...THEMES[DEFAULT_THEME].inline }
+export const TABLE = { ...THEMES[DEFAULT_THEME].table }
+export const STATUS = { ...THEMES[DEFAULT_THEME].status }
 
 const TITLES: Record<CalloutKind, string> = {
   decision: 'Needs your decision',
@@ -62,7 +65,7 @@ const TITLES: Record<CalloutKind, string> = {
 }
 
 export const CALLOUT = Object.fromEntries(
-  (Object.keys(TITLES) as CalloutKind[]).map(k => [k, { color: THEMES.default.callout[k], title: TITLES[k] }]),
+  (Object.keys(TITLES) as CalloutKind[]).map(k => [k, { color: THEMES[DEFAULT_THEME].callout[k], title: TITLES[k] }]),
 ) as Record<CalloutKind, { color: string; title: string }>
 
 export function applyTheme(name: ThemeName) {

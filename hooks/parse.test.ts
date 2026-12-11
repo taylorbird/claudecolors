@@ -126,9 +126,9 @@ test('table: too many columns for the width falls back', async () => {
 test('table: status cells are colored, the rest of the cell is not', async () => {
   const lines = layoutTable({ align: ['left'], header: ['S'], rows: [['Done (PR 3)'], ['failed']] }, 60)!
   const done = lines[3]!.find(s => s.text === 'Done')
-  expect(done?.color).toBe('#4ec96b')
+  expect(done?.color).toBe('#4ade80')
   expect(lines[3]!.find(s => s.text.includes('(PR 3)'))?.color).toBeUndefined()
-  expect(lines[4]!.find(s => s.text === 'failed')?.color).toBe('#f2545b')
+  expect(lines[4]!.find(s => s.text === 'failed')?.color).toBe('#ff6b6b')
 })
 
 test('blocks: task list items are marked open or done', async () => {
@@ -154,6 +154,6 @@ test('status summary: counts the column with the most status words', async () =>
     ],
   })!
   expect(plain(summary)).toBe('✓ 2 · ● 1 · ✗ 1')
-  expect(summary[0]?.color).toBe('#4ec96b')
+  expect(summary[0]?.color).toBe('#4ade80')
   expect(statusSummary({ rows: [['a', 'Done'], ['b', 'nope']] })).toBeUndefined()
 })

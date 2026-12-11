@@ -13,7 +13,7 @@ falls back to Claude Code's normal look.
   DECISION", with its list items as `○` choices, so a question waiting on you
   looks different from a note.
 - **Callouts** as colored boxes, using GitHub alert syntax:
-  - `> [!DISAGREE]`: Claude disagrees (orange)
+  - `> [!DISAGREE]`: Claude disagrees (yellow)
   - `> [!IMPORTANT]`, `> [!WARNING]`, `> [!CAUTION]`, `> [!NOTE]`, `> [!TIP]`
   - Text after the marker becomes the box title: `> [!NOTE] Before you merge`
 - **Tables** drawn boxed and fitted to the terminal width, with status words
@@ -22,7 +22,8 @@ falls back to Claude Code's normal look.
 - **Headings** in a heading color, and **bold** in a highlight color.
 - **Task lists** as `[ ]` and `[✓]`, done items dimmed and struck through.
 - A **count line** under a status table, like `✓ 2 · ● 1 · ✗ 1`.
-- Two themes: `/colors theme default` and `/colors theme after-hours`.
+- Two themes: `after-hours` (the default, warm and dark) and `classic`.
+  Switch with `/colors theme classic` or `/colors theme after-hours`.
 
 Code blocks, plain quotes, HTML and anything else are left to Claude Code.
 Colors and the status-word list are in `hooks/palette.ts`.

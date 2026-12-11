@@ -2,7 +2,7 @@ import type { Elements, Register, RenderChildren } from 'claude-code'
 import { parseBlocks, type Block, type FlowLine } from './blocks'
 import { parseInline, plain, type Span } from './inline'
 import {
-  CALLOUT, EPISTEMIC, HEADING, INLINE, STATUS, TABLE, THEMES, applyTheme, epistemicOf, isThemeName, type ThemeName,
+  CALLOUT, DEFAULT_THEME, EPISTEMIC, HEADING, INLINE, STATUS, TABLE, THEMES, applyTheme, epistemicOf, isThemeName, type ThemeName,
 } from './palette'
 import { layoutTable, statusSummary } from './table'
 
@@ -10,7 +10,7 @@ type Els = Pick<Elements['terminal'], 'Box' | 'Text' | 'Markdown'>
 
 // On unless /colors off was run; kept across sessions in $.store.
 let enabled = true
-let theme: ThemeName = 'default'
+let theme: ThemeName = DEFAULT_THEME
 const STORE_KEY = 'enabled'
 const THEME_KEY = 'theme'
 const THEME_NAMES = Object.keys(THEMES).join(', ')
@@ -180,7 +180,7 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     enabled = (await $.store.get(STORE_KEY)) !== false
     const stored = await $.store.get(THEME_KEY)
-    theme = isThemeName(stored) ? stored : 'default'
+    theme = isThemeName(stored) ? stored : DEFAULT_THEME
     applyTheme(theme)
     await $.command.register({
       name: 'colors',
