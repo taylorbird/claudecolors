@@ -20,7 +20,7 @@ const RULE = /^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/
 const TABLE_SEP = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/
 const LIST_ITEM = /^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/
 const TASK = /^\[([ xX✓])\]\s+(.*)$/
-const ALERT = /^\[!(\w+)\]\s*(.*)$/
+const ALERT = /^\[!([\w-]+)\]\s*(.*)$/
 const QUOTE = /^\s{0,3}>\s?/
 
 const CALLOUTS: Record<string, CalloutKind> = {
@@ -120,7 +120,8 @@ export function parseBlocks(source: string): Block[] {
         i++
       }
       const alert = ALERT.exec(inner[0]?.trim() ?? '')
-      const callout = alert ? CALLOUTS[alert[1]!.toUpperCase()] : undefined
+      const name = alert?.[1]!.toUpperCase() ?? ''
+      const callout = CALLOUTS[name]
       if (callout) {
         const title = alert![2]!.trim() || undefined
         blocks.push({ kind: 'callout', callout, title, body: parseBlocks(inner.slice(1).join('\n')) })

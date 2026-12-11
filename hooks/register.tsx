@@ -67,7 +67,7 @@ export function hasOwnBlocks(blocks: Block[]): boolean {
   })
 }
 
-function flowLine(els: Els, l: FlowLine) {
+function flowLine(els: Els, l: FlowLine, choices = false) {
   const { Box, Text } = els
   let spans = labelSpans(parseInline(l.text))
   // A done task reads as finished: dimmed and struck through, colors kept off.
@@ -76,6 +76,7 @@ function flowLine(els: Els, l: FlowLine) {
   const box =
     l.task === 'done' ? <Text color={STATUS.good} bold>[✓] </Text>
     : l.task === 'open' ? <Text color={STATUS.idle}>[ ] </Text>
+    : choices && l.marker ? <Text color={CALLOUT.decision.color}>○ </Text>
     : undefined
   return (
     <Box flexDirection="row">
@@ -104,7 +105,7 @@ function heading(els: Els, level: number, text: string) {
   )
 }
 
-export function renderBlocks(els: Els, blocks: Block[], width: number): RenderChildren[] {
+export function renderBlocks(els: Els, blocks: Block[], width: number, choices = false): RenderChildren[] {
   const { Box, Text, Markdown } = els
   return blocks.map(b => {
     switch (b.kind) {
@@ -113,7 +114,7 @@ export function renderBlocks(els: Els, blocks: Block[], width: number): RenderCh
       case 'rule':
         return <Text color={TABLE.border}>{'─'.repeat(Math.max(3, Math.min(width, 60)))}</Text>
       case 'flow':
-        return <Box flexDirection="column">{b.lines.map(l => flowLine(els, l))}</Box>
+        return <Box flexDirection="column">{b.lines.map(l => flowLine(els, l, choices))}</Box>
       case 'table': {
         const lines = layoutTable(b, width)
         if (!lines) return <Markdown text={tableSource(b)} />
@@ -126,6 +127,7 @@ export function renderBlocks(els: Els, blocks: Block[], width: number): RenderCh
         )
       }
       case 'callout': {
+        if (b.callout === 'decision') return decision(els, b, width)
         const { color, title } = CALLOUT[b.callout]
         return (
           <Box flexDirection="column" borderStyle="round" borderColor={color} paddingX={1}>
@@ -144,6 +146,28 @@ export function renderBlocks(els: Els, blocks: Block[], width: number): RenderCh
         return <Markdown text={b.text} />
     }
   })
+}
+
+// A decision is a question waiting on the reader, not a note: a filled
+// band in place of an outline, and its list items drawn as choices.
+function decision(els: Els, b: Extract<Block, { kind: 'callout' }>, width: number) {
+  const { Box, Text } = els
+  const color = CALLOUT.decision.color
+  const title = b.title ?? CALLOUT.decision.title
+  return (
+    <Box flexDirection="column">
+      <Box backgroundColor={color} paddingX={1}>
+        <Text color="#16101a" bold>
+          {'◆ ' + title.toUpperCase()}
+        </Text>
+      </Box>
+      {b.body.length > 0 && (
+        <Box flexDirection="column" gap={1} paddingLeft={2} paddingTop={1}>
+          {renderBlocks(els, b.body, width - 2, true)}
+        </Box>
+      )}
+    </Box>
+  )
 }
 
 function tableSource(b: Extract<Block, { kind: 'table' }>): string {

@@ -200,3 +200,15 @@ test('/colors theme after-hours recolors replies and is remembered', async ($, o
   expect((await ui.find({ type: 'Text', text: /^Verified$/ }))?.props.color).toBe('#4ec96b')
   await ui.unmount()
 })
+
+test('a decision draws as a filled band with its options as choices', async ($, on) => {
+  engineDraws(on)
+  const ui = await mount($, '> [!DECISION]\n> Where should it go?\n> - **A** here\n> - **B** there')
+
+  const boxes = await ui.findAll({ type: 'Box' })
+  expect(boxes.some(b => b.props.backgroundColor === '#d670d6')).toBe(true)
+  expect(boxes.some(b => b.props.borderStyle !== undefined)).toBe(false)
+  expect(await ui.find({ type: 'Text', text: /^◆ NEEDS YOUR DECISION$/ })).toBeDefined()
+  expect((await ui.findAll({ type: 'Text', text: /^○ $/ })).length).toBeGreaterThanOrEqual(2)
+  await ui.unmount()
+})
