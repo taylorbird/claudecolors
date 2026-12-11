@@ -152,3 +152,51 @@ test('the mod draws the reply bullet on the first block only', async ($, on) => 
   expect(await ui.find({ type: 'Text', text: /⏺/ })).toBeUndefined()
   await ui.unmount()
 })
+
+test('task lists: open boxes grey, done boxes green with the text struck through', async ($, on) => {
+  engineDraws(on)
+  const ui = await mount($, '- [ ] write tests\n- [x] ship **v1**')
+
+  const colorsOf = async (text: RegExp) => (await ui.findAll({ type: 'Text', text })).map(t => t.props.color)
+  expect(await colorsOf(/^\[ \] $/)).toContain('#8a8f98')
+  expect(await colorsOf(/^\[✓\] $/)).toContain('#4ec96b')
+  const done = await ui.find({ type: 'Text', text: /^v1$/ })
+  expect(done?.props.strikethrough).toBe(true)
+  expect(done?.props.color).toBeUndefined()
+  await ui.unmount()
+})
+
+test('a status table gets a count line under it', async ($, on) => {
+  engineDraws(on)
+  const md = '| Item | Status |\n|---|---|\n| a | Done |\n| b | Done |\n| c | failed |'
+  const ui = await mount($, md)
+
+  expect((await ui.find({ type: 'Text', text: /^✓ 2$/ }))?.props.color).toBe('#4ec96b')
+  expect((await ui.find({ type: 'Text', text: /^✗ 1$/ }))?.props.color).toBe('#f2545b')
+  await ui.unmount()
+})
+
+test('/colors theme after-hours recolors replies and is remembered', async ($, on) => {
+  engineDraws(on)
+  const stored: Record<string, unknown> = {}
+  on('store.get', (_, e) => ({ value: stored[e.key] }))
+  on('store.set', (_, e) => { stored[e.key] = e.value; return { value: undefined } })
+  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  const bad = await $.command.run(cmd('theme nope'))
+  expect(bad.text).toContain('after-hours')
+
+  await $.command.run(cmd('theme after-hours'))
+  expect(stored.theme).toBe('after-hours')
+  let ui = await mount($, '## Verified\n- a **b**')
+  expect((await ui.find({ type: 'Text', text: /^Verified$/ }))?.props.color).toBe('#4ade80')
+  expect((await ui.find({ type: 'Text', text: /^b$/ }))?.props.color).toBe('#5eead4')
+  await ui.unmount()
+
+  await $.command.run(cmd('theme default'))
+  ui = await mount($, '## Verified\n- a')
+  expect((await ui.find({ type: 'Text', text: /^Verified$/ }))?.props.color).toBe('#4ec96b')
+  await ui.unmount()
+})

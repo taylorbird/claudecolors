@@ -1,14 +1,19 @@
 import type { Elements, Register, RenderChildren } from 'claude-code'
 import { parseBlocks, type Block, type FlowLine } from './blocks'
 import { parseInline, plain, type Span } from './inline'
-import { BOLD, CALLOUT, CODE, EPISTEMIC, HEADING, TABLE, epistemicOf } from './palette'
-import { layoutTable } from './table'
+import {
+  CALLOUT, EPISTEMIC, HEADING, INLINE, STATUS, TABLE, THEMES, applyTheme, epistemicOf, isThemeName, type ThemeName,
+} from './palette'
+import { layoutTable, statusSummary } from './table'
 
 type Els = Pick<Elements['terminal'], 'Box' | 'Text' | 'Markdown'>
 
 // On unless /colors off was run; kept across sessions in $.store.
 let enabled = true
+let theme: ThemeName = 'default'
 const STORE_KEY = 'enabled'
+const THEME_KEY = 'theme'
+const THEME_NAMES = Object.keys(THEMES).join(', ')
 
 // Replacing the row replaces Claude Code's gutter too, so the mod draws it:
 // "⏺ " on a reply's first block, two spaces on the rest, a blank row above.
@@ -37,7 +42,7 @@ export function labelSpans(spans: Span[]): Span[] {
 
 function styleOf(s: Span) {
   const p: Record<string, unknown> = {}
-  const color = s.color ?? (s.code ? CODE : s.bold ? BOLD : undefined)
+  const color = s.color ?? (s.code ? INLINE.code : s.bold ? INLINE.bold : undefined)
   if (color) p.color = color
   if (s.bold) p.bold = true
   if (s.italic) p.italic = true
@@ -55,6 +60,7 @@ export function hasOwnBlocks(blocks: Block[]): boolean {
     if (b.kind === 'markdown') return false
     if (b.kind !== 'flow') return true
     return b.lines.some(l => {
+      if (l.task) return true
       const spans = parseInline(l.text)
       return spans.some(s => s.bold || s.code) || LABEL.test(spans[0]?.text ?? '')
     })
@@ -63,12 +69,21 @@ export function hasOwnBlocks(blocks: Block[]): boolean {
 
 function flowLine(els: Els, l: FlowLine) {
   const { Box, Text } = els
-  const spans = labelSpans(parseInline(l.text))
+  let spans = labelSpans(parseInline(l.text))
+  // A done task reads as finished: dimmed and struck through, colors kept off.
+  if (l.task === 'done') spans = spans.map(s => ({ text: s.text, dim: true, strike: true }))
   if (!l.marker && l.indent === 0) return <Text>{spansOut(els, spans)}</Text>
+  const box =
+    l.task === 'done' ? <Text color={STATUS.good} bold>[✓] </Text>
+    : l.task === 'open' ? <Text color={STATUS.idle}>[ ] </Text>
+    : undefined
   return (
     <Box flexDirection="row">
       <Box flexShrink={0}>
-        <Text>{' '.repeat(l.indent) + l.marker + ' '}</Text>
+        <Text>
+          {' '.repeat(l.indent) + (box ? '' : l.marker + ' ')}
+          {box}
+        </Text>
       </Box>
       <Box flexShrink={1}>
         <Text>{spansOut(els, spans)}</Text>
@@ -102,9 +117,11 @@ export function renderBlocks(els: Els, blocks: Block[], width: number): RenderCh
       case 'table': {
         const lines = layoutTable(b, width)
         if (!lines) return <Markdown text={tableSource(b)} />
+        const summary = statusSummary(b)
         return (
           <Box flexDirection="column">
             {lines.map(spans => <Text wrap="truncate-end">{spansOut(els, spans)}</Text>)}
+            {summary && <Text>{spansOut(els, [{ text: ' ' }, ...summary])}</Text>}
           </Box>
         )
       }
@@ -138,10 +155,13 @@ function tableSource(b: Extract<Block, { kind: 'table' }>): string {
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     enabled = (await $.store.get(STORE_KEY)) !== false
+    const stored = await $.store.get(THEME_KEY)
+    theme = isThemeName(stored) ? stored : 'default'
+    applyTheme(theme)
     await $.command.register({
       name: 'colors',
-      description: 'Colored replies: on, off, or show whether they are on',
-      argumentHint: '[on|off]',
+      description: 'Colored replies: on, off, theme <name>, or show the current state',
+      argumentHint: '[on|off|theme <name>]',
       isTerminalOnly: true,
     })
     return next(e)
@@ -149,16 +169,27 @@ export const register: Register = on => {
 
   on('command.run', { command: 'colors' }, async ($, e) => {
     const arg = e.args.trim().toLowerCase()
+    const themeArg = /^theme(?:\s+(\S+))?$/.exec(arg)
+    if (themeArg) {
+      const name = themeArg[1]
+      if (!name) return { text: `Theme: ${theme}. Available: ${THEME_NAMES}.` }
+      if (!isThemeName(name)) return { text: `No theme "${name}". Available: ${THEME_NAMES}.` }
+      theme = name
+      applyTheme(theme)
+      await $.store.set(THEME_KEY, theme)
+      $.ui.invalidate('ui.render')
+      return { text: `claudecolors theme: ${theme}.` }
+    }
     if (arg === 'on' || arg === 'off') {
       enabled = arg === 'on'
       await $.store.set(STORE_KEY, enabled)
       $.ui.invalidate('ui.render')
     } else if (arg !== '') {
-      return { text: 'Usage: /colors [on|off]' }
+      return { text: 'Usage: /colors [on|off|theme <name>]' }
     }
     return {
       text: enabled
-        ? 'claudecolors is on: replies are drawn in color. /colors off for the normal look.'
+        ? `claudecolors is on (theme: ${theme}). /colors off for the normal look.`
         : 'claudecolors is off: replies use the normal look. /colors on to switch back.',
     }
   })

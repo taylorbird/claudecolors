@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 import { parseBlocks } from './blocks'
 import { cellWidth, parseInline, plain, wrapSpans } from './inline'
 import { leadingStatus } from './palette'
-import { columnWidths, layoutTable } from './table'
+import { columnWidths, layoutTable, statusSummary } from './table'
 
 test('blocks: headings, callouts, tables, flow, fences', async () => {
   const blocks = parseBlocks(
@@ -129,4 +129,31 @@ test('table: status cells are colored, the rest of the cell is not', async () =>
   expect(done?.color).toBe('#4ec96b')
   expect(lines[3]!.find(s => s.text.includes('(PR 3)'))?.color).toBeUndefined()
   expect(lines[4]!.find(s => s.text === 'failed')?.color).toBe('#f2545b')
+})
+
+test('blocks: task list items are marked open or done', async () => {
+  const [flow] = parseBlocks('- [ ] write tests\n- [x] ship v1\n- plain item')
+  expect(flow).toEqual({
+    kind: 'flow',
+    lines: [
+      { indent: 0, marker: '-', text: 'write tests', task: 'open' },
+      { indent: 0, marker: '-', text: 'ship v1', task: 'done' },
+      { indent: 0, marker: '-', text: 'plain item' },
+    ],
+  })
+})
+
+test('status summary: counts the column with the most status words', async () => {
+  const summary = statusSummary({
+    rows: [
+      ['a', 'Done', 'good'],
+      ['b', 'Done', 'good'],
+      ['c', 'In Progress', 'x'],
+      ['d', 'failed', 'x'],
+      ['e', 'whatever', 'x'],
+    ],
+  })!
+  expect(plain(summary)).toBe('✓ 2 · ● 1 · ✗ 1')
+  expect(summary[0]?.color).toBe('#4ec96b')
+  expect(statusSummary({ rows: [['a', 'Done'], ['b', 'nope']] })).toBeUndefined()
 })

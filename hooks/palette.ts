@@ -1,37 +1,78 @@
 // Every color the mod draws, and the words that pick them. Tune here.
 
 export type Epistemic = 'verified' | 'inferred' | 'unknown'
-
-export const EPISTEMIC: Record<Epistemic, string> = {
-  verified: '#4ec96b', // green
-  inferred: '#e8a33d', // amber
-  unknown: '#8a8f98', // grey
-}
-
-export const HEADING = { major: '#7aa2f7', minor: '#89b4fa' }
-export const BOLD = '#f5a6d8' // highlight for **bold**
-export const CODE = '#b4befe' // inline `code`
-export const TABLE = { border: '#5c6370', header: '#7aa2f7' }
-
 export type CalloutKind = 'decision' | 'disagree' | 'important' | 'warning' | 'caution' | 'note' | 'tip'
-
-export const CALLOUT: Record<CalloutKind, { color: string; title: string }> = {
-  decision: { color: '#d670d6', title: 'Needs your decision' },
-  disagree: { color: '#ff8f40', title: 'I disagree' },
-  important: { color: '#d670d6', title: 'Important' },
-  warning: { color: '#ff8f40', title: 'Warning' },
-  caution: { color: '#f2545b', title: 'Caution' },
-  note: { color: '#58a6ff', title: 'Note' },
-  tip: { color: '#4ec96b', title: 'Tip' },
-}
-
 export type Status = 'good' | 'active' | 'idle' | 'bad'
 
-export const STATUS: Record<Status, string> = {
-  good: '#4ec96b',
-  active: '#e8a33d',
-  idle: '#8a8f98',
-  bad: '#f2545b',
+export type Theme = {
+  epistemic: Record<Epistemic, string>
+  heading: { major: string; minor: string }
+  inline: { bold: string; code: string }
+  table: { border: string; header: string }
+  callout: Record<CalloutKind, string>
+  status: Record<Status, string>
+}
+
+export const THEMES = {
+  default: {
+    epistemic: { verified: '#4ec96b', inferred: '#e8a33d', unknown: '#8a8f98' },
+    heading: { major: '#7aa2f7', minor: '#89b4fa' },
+    inline: { bold: '#f5a6d8', code: '#b4befe' },
+    table: { border: '#5c6370', header: '#7aa2f7' },
+    callout: {
+      decision: '#d670d6', disagree: '#ff8f40', important: '#d670d6', warning: '#ff8f40',
+      caution: '#f2545b', note: '#58a6ff', tip: '#4ec96b',
+    },
+    status: { good: '#4ec96b', active: '#e8a33d', idle: '#8a8f98', bad: '#f2545b' },
+  },
+  // Warm and dark: soft accents for a near-black, brown-tinted ground.
+  'after-hours': {
+    epistemic: { verified: '#4ade80', inferred: '#f59e0b', unknown: '#8b7b6f' },
+    heading: { major: '#60a5fa', minor: '#93c5fd' },
+    inline: { bold: '#5eead4', code: '#d8b4fe' },
+    table: { border: '#6b5b4f', header: '#60a5fa' },
+    callout: {
+      decision: '#c084fc', disagree: '#fbbf24', important: '#c084fc', warning: '#fbbf24',
+      caution: '#ff6b6b', note: '#60a5fa', tip: '#4ade80',
+    },
+    status: { good: '#4ade80', active: '#f59e0b', idle: '#8b7b6f', bad: '#ff6b6b' },
+  },
+} satisfies Record<string, Theme>
+
+export type ThemeName = keyof typeof THEMES
+export const isThemeName = (name: unknown): name is ThemeName =>
+  typeof name === 'string' && Object.hasOwn(THEMES, name)
+
+// The colors in use. Every module reads these objects, so switching the
+// theme rewrites their fields in place.
+export const EPISTEMIC = { ...THEMES.default.epistemic }
+export const HEADING = { ...THEMES.default.heading }
+export const INLINE = { ...THEMES.default.inline }
+export const TABLE = { ...THEMES.default.table }
+export const STATUS = { ...THEMES.default.status }
+
+const TITLES: Record<CalloutKind, string> = {
+  decision: 'Needs your decision',
+  disagree: 'I disagree',
+  important: 'Important',
+  warning: 'Warning',
+  caution: 'Caution',
+  note: 'Note',
+  tip: 'Tip',
+}
+
+export const CALLOUT = Object.fromEntries(
+  (Object.keys(TITLES) as CalloutKind[]).map(k => [k, { color: THEMES.default.callout[k], title: TITLES[k] }]),
+) as Record<CalloutKind, { color: string; title: string }>
+
+export function applyTheme(name: ThemeName) {
+  const t: Theme = THEMES[name]
+  Object.assign(EPISTEMIC, t.epistemic)
+  Object.assign(HEADING, t.heading)
+  Object.assign(INLINE, t.inline)
+  Object.assign(TABLE, t.table)
+  Object.assign(STATUS, t.status)
+  for (const k of Object.keys(CALLOUT) as CalloutKind[]) CALLOUT[k].color = t.callout[k]
 }
 
 // Longest phrases first, so "in progress" wins over "in".

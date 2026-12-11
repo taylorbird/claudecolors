@@ -2,7 +2,7 @@
 
 import type { Align } from './blocks'
 import { cellWidth, merge, parseInline, plain, wrapSpans, type Span } from './inline'
-import { STATUS, TABLE, leadingStatus } from './palette'
+import { STATUS, TABLE, leadingStatus, type Status } from './palette'
 
 const OVERHEAD = (n: number) => 3 * n + 1
 const MIN_COL = 3
@@ -107,4 +107,36 @@ export function layoutTable(
   })
   out.push(rule('└', '┴', '┘'))
   return out
+}
+
+const SUMMARY_ORDER: { status: Status; glyph: string }[] = [
+  { status: 'good', glyph: '✓' },
+  { status: 'active', glyph: '●' },
+  { status: 'idle', glyph: '○' },
+  { status: 'bad', glyph: '✗' },
+]
+
+/**
+ * A count line for the table's status column: the column whose body cells
+ * open with a status word most often, once at least two do. Undefined where
+ * no column reads as one.
+ */
+export function statusSummary(table: { rows: string[][] }): Span[] | undefined {
+  const n = table.rows[0]?.length ?? 0
+  let best: Status[] = []
+  for (let k = 0; k < n; k++) {
+    const found = table.rows
+      .map(r => leadingStatus(plain(parseInline(r[k] ?? '')).trimStart())?.status)
+      .filter((s): s is Status => s !== undefined)
+    if (found.length > best.length) best = found
+  }
+  if (best.length < 2) return undefined
+  const parts: Span[] = []
+  for (const { status, glyph } of SUMMARY_ORDER) {
+    const count = best.filter(s => s === status).length
+    if (count === 0) continue
+    if (parts.length) parts.push({ text: ' · ', dim: true })
+    parts.push({ text: `${glyph} ${count}`, color: STATUS[status], bold: true })
+  }
+  return parts
 }

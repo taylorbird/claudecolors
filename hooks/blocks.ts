@@ -4,7 +4,7 @@
 import type { CalloutKind } from './palette'
 
 export type Align = 'left' | 'center' | 'right'
-export type FlowLine = { indent: number; marker: string; text: string }
+export type FlowLine = { indent: number; marker: string; text: string; task?: 'open' | 'done' }
 
 export type Block =
   | { kind: 'markdown'; text: string }
@@ -19,6 +19,7 @@ const HEADING = /^\s{0,3}(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/
 const RULE = /^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/
 const TABLE_SEP = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/
 const LIST_ITEM = /^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/
+const TASK = /^\[([ xX✓])\]\s+(.*)$/
 const ALERT = /^\[!(\w+)\]\s*(.*)$/
 const QUOTE = /^\s{0,3}>\s?/
 
@@ -137,7 +138,12 @@ export function parseBlocks(source: string): Block[] {
       const item = LIST_ITEM.exec(l)
       const last = flow[flow.length - 1]
       if (item) {
-        flow.push({ indent: item[1]!.length, marker: item[2]!, text: item[3]! })
+        const task = TASK.exec(item[3]!)
+        flow.push(
+          task
+            ? { indent: item[1]!.length, marker: item[2]!, text: task[2]!, task: task[1] === ' ' ? 'open' : 'done' }
+            : { indent: item[1]!.length, marker: item[2]!, text: item[3]! },
+        )
       } else if (last) {
         last.text += (last.text.endsWith('  ') ? '\n' : ' ') + l.trim()
       } else {
