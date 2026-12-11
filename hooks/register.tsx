@@ -6,6 +6,7 @@ import {
   CALLOUT, DEFAULT_THEME, EPISTEMIC, HEADING, INLINE, STATUS, TABLE, THEMES, applyTheme, epistemicOf, isThemeName, type ThemeName,
 } from './palette'
 import { layoutTable, statusSummary } from './table'
+import { setupRequest } from './setup'
 
 type Els = Pick<Elements['terminal'], 'Box' | 'Text' | 'Markdown'>
 
@@ -13,6 +14,7 @@ type Els = Pick<Elements['terminal'], 'Box' | 'Text' | 'Markdown'>
 // change in /config reloads the module with the new values.
 let enabled = true
 let theme: ThemeName = DEFAULT_THEME
+const SETUP_KEY = 'setupDone'
 const THEME_NAMES = Object.keys(THEMES).join(', ')
 
 // Replacing the row replaces Claude Code's gutter too, so the mod draws it:
@@ -223,10 +225,18 @@ export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'colors',
-      description: 'Colored replies: on, off, theme <name>, or show what is on',
-      argumentHint: '[on|off|theme <name>]',
+      description: 'Colored replies: on, off, theme <name>, setup, or show what is on',
+      argumentHint: '[on|off|theme <name>|setup]',
       isTerminalOnly: true,
     })
+    // Until setup is done, say once a session what makes Claude use the markers.
+    if (enabled && e.surface === 'terminal' && (await $.store.get(SETUP_KEY)) !== true) {
+      $.ui.log(
+        // Claude Code puts the plugin's name in front of the line.
+        'Claude writes the markers this mod colors only if your CLAUDE.md asks it to. ' +
+          'Run /colors setup to add that (you see the request before it is sent), or /colors setup skip to stop this note.',
+      )
+    }
     return next(e)
   })
 
@@ -235,6 +245,12 @@ export const register: Register = (on, options) => {
     const set = async (field: string, value: boolean | string) => {
       await $.config.set({ key: await configKey($, field), value })
       $.ui.invalidate('ui.render')
+    }
+    if (arg === 'setup' || arg === 'setup skip') {
+      await $.store.set(SETUP_KEY, true)
+      if (arg === 'setup skip') return { text: 'claudecolors: setup note off. /colors setup still adds the CLAUDE.md line.' }
+      await $.prompt.fill({ text: setupRequest(), mode: 'replace' })
+      return { text: 'claudecolors: the request is in your prompt box. Read it, then press Enter to send it.' }
     }
     const themeArg = /^theme(?:\s+(\S+))?$/.exec(arg)
     if (themeArg) {
@@ -250,7 +266,7 @@ export const register: Register = (on, options) => {
       enabled = arg === 'on'
       await set('enabled', enabled)
     } else if (arg !== '') {
-      return { text: 'Usage: /colors [on|off|theme <name>]' }
+      return { text: 'Usage: /colors [on|off|theme <name>|setup|setup skip]' }
     }
     if (!enabled) return { text: 'claudecolors is off: replies use the normal look. /colors on to switch back.' }
     const off = FEATURES.filter(f => !ON[f])

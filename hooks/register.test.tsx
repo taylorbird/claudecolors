@@ -272,3 +272,56 @@ test('labels off: a Verified heading takes the plain heading color', { options: 
   expect((await ui.find({ type: 'Text', text: /^Verified$/ }))?.props.color).toBe('#60a5fa')
   await ui.unmount()
 })
+
+// Records the transcript notices and prompt-box fills the mod makes.
+const setupStandIns = (on: On, stored: Record<string, unknown> = {}) => {
+  const logs: string[] = []
+  const fills: string[] = []
+  on('store.get', (_, e) => ({ value: stored[e.key] }))
+  on('store.set', (_, e) => { stored[e.key] = e.value; return { value: undefined } })
+  on('ui.log', (_, e) => { logs.push(e.text); return { value: undefined } })
+  on('prompt.fill', (_, e) => { fills.push(e.text); return { isFilled: true, text: e.text, cursor: e.text.length } })
+  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  return { logs, fills, stored }
+}
+
+test('setup: a terminal session says how to make Claude use the markers', async ($, on) => {
+  const { logs } = setupStandIns(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  expect(logs.some(l => l.includes('/colors setup'))).toBe(true)
+})
+
+test('setup: no note once setup is done', async ($, on) => {
+  const { logs } = setupStandIns(on, { setupDone: true })
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  expect(logs.length).toBe(0)
+})
+
+test('setup: /colors setup puts the CLAUDE.md request in the prompt box', async ($, on) => {
+  const { fills, stored } = setupStandIns(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const out = await $.command.run(cmd('setup'))
+  expect(out.text).toContain('prompt box')
+  expect(stored.setupDone).toBe(true)
+  expect(fills[0]).toContain('~/.claude/CLAUDE.md')
+  expect(fills[0]).toContain('## Reply markup (claudecolors)')
+  expect(fills[0]).toContain('[!DECISION]')
+})
+
+test('setup: skip stops the note without filling anything', async ($, on) => {
+  const { fills, stored } = setupStandIns(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.command.run(cmd('setup skip'))
+  expect(stored.setupDone).toBe(true)
+  expect(fills.length).toBe(0)
+})
+
+test('setup: the line leaves out highlights that are off', { options: { callouts: false, taskLists: false } }, async ($, on) => {
+  const { fills } = setupStandIns(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.command.run(cmd('setup'))
+  expect(fills[0]).not.toContain('[!DISAGREE]')
+  expect(fills[0]).not.toContain('- [ ]')
+  expect(fills[0]).toContain('[!DECISION]')
+})

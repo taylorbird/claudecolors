@@ -28,14 +28,17 @@ falls back to Claude Code's normal look.
 Code blocks, plain quotes, HTML and anything else are left to Claude Code.
 Colors and the status-word list are in `hooks/palette.ts`.
 
-Claude will only use the markers if told to. A line like this in your
-`CLAUDE.md` works:
+## Setup: tell Claude to use the markers
 
-> Label findings **Verified:**, **Inferred:** or **Unknown:**, or use those
-> words as headings. Put anything that needs my decision in a `> [!DECISION]`
-> callout and any point where you disagree with me in a `> [!DISAGREE]`
-> callout. In status tables, start each status cell with a status word
-> (Done, In Progress, Backlog, failed, ✓).
+The mod colors markers; it cannot make Claude write them. A plugin cannot
+change Claude's instructions, so Claude uses the markers only if your
+`CLAUDE.md` asks it to. Until that is set up, each new terminal session shows
+a one-line note saying so.
+
+Run `/colors setup`. It puts a request in your prompt box asking Claude to add
+a "Reply markup (claudecolors)" section to `~/.claude/CLAUDE.md`. Read it,
+then press Enter to send it. The section names only the highlights you have
+on. `/colors setup skip` stops the note without adding anything.
 
 ## Install
 
@@ -75,7 +78,7 @@ Everything is a row in `/config` (search for `claudecolors`):
 A highlight that is off falls back to Claude Code's normal look for that part
 of the reply. Changes apply at once.
 
-Shortcuts: `/colors` says what is on, `/colors off` and `/colors on` flip
+Shortcuts: `/colors setup` (see Setup), `/colors` says what is on, `/colors off` and `/colors on` flip
 Enabled, and `/colors theme classic` or `/colors theme after-hours` sets the
 theme. `/plugin` can disable or uninstall the mod.
 
