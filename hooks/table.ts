@@ -2,6 +2,7 @@
 
 import type { Align } from './blocks'
 import { cellWidth, merge, parseInline, plain, wrapSpans, type Span } from './inline'
+import { ON } from './features'
 import { STATUS, TABLE, leadingStatus, type Status } from './palette'
 
 const OVERHEAD = (n: number) => 3 * n + 1
@@ -31,7 +32,7 @@ function colorPrefix(spans: Span[], n: number, color: string): Span[] {
 export function cellSpans(cell: string, isHeader: boolean): Span[] {
   const spans = parseInline(cell)
   if (isHeader) return spans.map(s => ({ ...s, bold: true, color: s.code ? s.color : TABLE.header }))
-  const st = leadingStatus(plain(spans).trimStart())
+  const st = ON.statusColors ? leadingStatus(plain(spans).trimStart()) : undefined
   if (!st) return spans
   const lead = plain(spans).length - plain(spans).trimStart().length
   return colorPrefix(spans, lead + st.length, STATUS[st.status])

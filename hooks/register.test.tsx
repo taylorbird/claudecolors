@@ -115,28 +115,6 @@ test('other surfaces keep the normal renderer', async ($, on) => {
   await ui.unmount()
 })
 
-test('/colors off hands every reply back, /colors on takes them again', async ($, on) => {
-  engineDraws(on)
-  const stored: Record<string, unknown> = {}
-  on('store.get', (_, e) => ({ value: stored[e.key] }))
-  on('store.set', (_, e) => { stored[e.key] = e.value; return { value: undefined } })
-  on('command.register', (_, e) => ({ value: { command: e.name } }))
-  on('session.start', (_, e) => ({ cwd: e.cwd }))
-  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
-
-  const off = await $.command.run(cmd('off'))
-  expect(off.text).toContain('off')
-  expect(stored.enabled).toBe(false)
-  let ui = await mount($, '## Verified\n- a')
-  expect((await ui.find({ type: 'Text', text: /engine/ }))?.text).toBe('engine')
-  await ui.unmount()
-
-  await $.command.run(cmd('on'))
-  ui = await mount($, '## Verified\n- a')
-  expect(await ui.find({ type: 'Text', text: /engine/ })).toBeUndefined()
-  await ui.unmount()
-})
-
 test('the mod draws the reply bullet on the first block only', async ($, on) => {
   engineDraws(on)
   let ui = await mount($, '## Verified\n- a')
@@ -176,31 +154,6 @@ test('a status table gets a count line under it', async ($, on) => {
   await ui.unmount()
 })
 
-test('/colors theme classic recolors replies and is remembered', async ($, on) => {
-  engineDraws(on)
-  const stored: Record<string, unknown> = {}
-  on('store.get', (_, e) => ({ value: stored[e.key] }))
-  on('store.set', (_, e) => { stored[e.key] = e.value; return { value: undefined } })
-  on('command.register', (_, e) => ({ value: { command: e.name } }))
-  on('session.start', (_, e) => ({ cwd: e.cwd }))
-  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
-
-  const bad = await $.command.run(cmd('theme nope'))
-  expect(bad.text).toContain('classic')
-
-  await $.command.run(cmd('theme classic'))
-  expect(stored.theme).toBe('classic')
-  let ui = await mount($, '## Verified\n- a **b**')
-  expect((await ui.find({ type: 'Text', text: /^Verified$/ }))?.props.color).toBe('#4ec96b')
-  expect((await ui.find({ type: 'Text', text: /^b$/ }))?.props.color).toBe('#f5a6d8')
-  await ui.unmount()
-
-  await $.command.run(cmd('theme after-hours'))
-  ui = await mount($, '## Verified\n- a')
-  expect((await ui.find({ type: 'Text', text: /^Verified$/ }))?.props.color).toBe('#4ade80')
-  await ui.unmount()
-})
-
 test('a decision draws as a filled band with its options as choices', async ($, on) => {
   engineDraws(on)
   const ui = await mount($, '> [!DECISION]\n> Where should it go?\n> - **A** here\n> - **B** there')
@@ -210,5 +163,112 @@ test('a decision draws as a filled band with its options as choices', async ($, 
   expect(boxes.some(b => b.props.borderStyle !== undefined)).toBe(false)
   expect(await ui.find({ type: 'Text', text: /^◆ NEEDS YOUR DECISION$/ })).toBeDefined()
   expect((await ui.findAll({ type: 'Text', text: /^○ $/ })).length).toBeGreaterThanOrEqual(2)
+  await ui.unmount()
+})
+
+// Stands in for the engine's /config: records each change the mod makes.
+const configStandIn = (on: On) => {
+  const set: Record<string, unknown> = {}
+  on('config.list', () => ({ value: [] }))
+  on('config.set', (_, e) => {
+    set[e.key] = e.value
+    return { value: e.value }
+  })
+  on('command.register', (_, e) => ({ value: { command: e.name } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  return set
+}
+
+test('/colors off and on write the Enabled row in /config', async ($, on) => {
+  engineDraws(on)
+  const set = configStandIn(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  expect((await $.command.run(cmd('off'))).text).toContain('off')
+  expect(set['claudecolors.enabled']).toBe(false)
+  let ui = await mount($, '## Verified\n- a')
+  expect((await ui.find({ type: 'Text', text: /engine/ }))?.text).toBe('engine')
+  await ui.unmount()
+
+  await $.command.run(cmd('on'))
+  expect(set['claudecolors.enabled']).toBe(true)
+  ui = await mount($, '## Verified\n- a')
+  expect(await ui.find({ type: 'Text', text: /engine/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('/colors theme writes the Theme row and recolors', async ($, on) => {
+  engineDraws(on)
+  const set = configStandIn(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+
+  expect((await $.command.run(cmd('theme nope'))).text).toContain('classic')
+  await $.command.run(cmd('theme classic'))
+  expect(set['claudecolors.theme']).toBe('classic')
+  const ui = await mount($, '## Verified\n- a **b**')
+  expect((await ui.find({ type: 'Text', text: /^Verified$/ }))?.props.color).toBe('#4ec96b')
+  await ui.unmount()
+  await $.command.run(cmd('theme after-hours'))
+})
+
+test('the Theme option picks the palette at load', { options: { theme: 'classic' } }, async ($, on) => {
+  engineDraws(on)
+  const ui = await mount($, '## Verified\n- a')
+  expect((await ui.find({ type: 'Text', text: /^Verified$/ }))?.props.color).toBe('#4ec96b')
+  await ui.unmount()
+})
+
+test('Enabled off in /config hands every reply back', { options: { enabled: false } }, async ($, on) => {
+  engineDraws(on)
+  const ui = await mount($, '## Verified\n- a')
+  expect((await ui.find({ type: 'Text', text: /engine/ }))?.text).toBe('engine')
+  await ui.unmount()
+})
+
+test('tables off: the table goes back to the normal renderer as written', { options: { tables: false } }, async ($, on) => {
+  engineDraws(on)
+  const ui = await mount($, '## Plan\n\n| A | B |\n|---|---|\n| x | Done |')
+  expect(await ui.find({ type: 'Text', text: /^┌/ })).toBeUndefined()
+  expect(String((await ui.find({ type: 'Markdown' }))?.props.text)).toContain('| x | Done |')
+  await ui.unmount()
+})
+
+test('decisions off: the decision goes back as a plain quote', { options: { decisions: false } }, async ($, on) => {
+  engineDraws(on)
+  const ui = await mount($, '## Plan\n\n> [!DECISION]\n> Pick one')
+  expect(await ui.find({ type: 'Text', text: /NEEDS YOUR DECISION/ })).toBeUndefined()
+  expect(String((await ui.find({ type: 'Markdown' }))?.props.text)).toContain('> [!DECISION]')
+  await ui.unmount()
+})
+
+test('status colors and the count line can each be switched off',
+  { options: { statusColors: false, countLine: false } }, async ($, on) => {
+  engineDraws(on)
+  const ui = await mount($, '| Item | Status |\n|---|---|\n| a | Done |\n| b | failed |')
+  expect(await ui.find({ type: 'Text', text: /^┌/ })).toBeDefined()
+  expect((await ui.find({ type: 'Text', text: /^Done/ }))?.props.color).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /✓ 1/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('highlight off: a reply with only bold goes to the normal renderer', { options: { highlight: false } }, async ($, on) => {
+  engineDraws(on)
+  const ui = await mount($, 'Some **bold** and `code`.')
+  expect((await ui.find({ type: 'Text', text: /engine/ }))?.text).toBe('engine')
+  await ui.unmount()
+})
+
+test('task lists off: items read as written', { options: { taskLists: false } }, async ($, on) => {
+  engineDraws(on)
+  const ui = await mount($, '## Plan\n\n- [x] ship\n- [ ] test')
+  expect(await ui.find({ type: 'Text', text: /^\[✓\] $/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /\[x\] ship/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('labels off: a Verified heading takes the plain heading color', { options: { labels: false } }, async ($, on) => {
+  engineDraws(on)
+  const ui = await mount($, '## Verified\n- a')
+  expect((await ui.find({ type: 'Text', text: /^Verified$/ }))?.props.color).toBe('#60a5fa')
   await ui.unmount()
 })

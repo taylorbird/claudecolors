@@ -9,8 +9,8 @@ export type FlowLine = { indent: number; marker: string; text: string; task?: 'o
 export type Block =
   | { kind: 'markdown'; text: string }
   | { kind: 'heading'; level: number; text: string }
-  | { kind: 'callout'; callout: CalloutKind; title?: string; body: Block[] }
-  | { kind: 'table'; align: Align[]; header: string[]; rows: string[][] }
+  | { kind: 'callout'; callout: CalloutKind; title?: string; body: Block[]; source: string }
+  | { kind: 'table'; align: Align[]; header: string[]; rows: string[][]; source: string }
   | { kind: 'flow'; lines: FlowLine[] }
   | { kind: 'rule' }
 
@@ -94,6 +94,7 @@ export function parseBlocks(source: string): Block[] {
     if (RULE.test(line)) { blocks.push({ kind: 'rule' }); i++; continue }
 
     if (line.includes('|') && next !== undefined && TABLE_SEP.test(next) && next.includes('-')) {
+      const tableStart = i
       const header = splitRow(line)
       const align = splitRow(next).map(alignOf)
       const rows: string[][] = []
@@ -108,6 +109,7 @@ export function parseBlocks(source: string): Block[] {
         header,
         align: Array.from({ length: n }, (_, k) => align[k] ?? 'left'),
         rows: rows.map(r => Array.from({ length: n }, (_, k) => r[k] ?? '')),
+        source: lines.slice(tableStart, i).join('\n'),
       })
       continue
     }
@@ -124,7 +126,13 @@ export function parseBlocks(source: string): Block[] {
       const callout = CALLOUTS[name]
       if (callout) {
         const title = alert![2]!.trim() || undefined
-        blocks.push({ kind: 'callout', callout, title, body: parseBlocks(inner.slice(1).join('\n')) })
+        blocks.push({
+          kind: 'callout',
+          callout,
+          title,
+          body: parseBlocks(inner.slice(1).join('\n')),
+          source: lines.slice(start, i).join('\n'),
+        })
       } else {
         pushMarkdown(blocks, lines.slice(start, i).join('\n'))
       }
@@ -160,7 +168,7 @@ export function parseBlocks(source: string): Block[] {
   return blocks
 }
 
-function pushMarkdown(blocks: Block[], text: string) {
+export function pushMarkdown(blocks: Block[], text: string) {
   const last = blocks[blocks.length - 1]
   if (last?.kind === 'markdown') last.text += '\n\n' + text
   else blocks.push({ kind: 'markdown', text })

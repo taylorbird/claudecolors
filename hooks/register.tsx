@@ -1,5 +1,6 @@
-import type { Elements, Register, RenderChildren } from 'claude-code'
-import { parseBlocks, type Block, type FlowLine } from './blocks'
+import type { Elements, EngineInterface, Register, RenderChildren } from 'claude-code'
+import { parseBlocks, pushMarkdown, type Block, type FlowLine } from './blocks'
+import { FEATURES, ON, setFeatures } from './features'
 import { parseInline, plain, type Span } from './inline'
 import {
   CALLOUT, DEFAULT_THEME, EPISTEMIC, HEADING, INLINE, STATUS, TABLE, THEMES, applyTheme, epistemicOf, isThemeName, type ThemeName,
@@ -8,11 +9,10 @@ import { layoutTable, statusSummary } from './table'
 
 type Els = Pick<Elements['terminal'], 'Box' | 'Text' | 'Markdown'>
 
-// On unless /colors off was run; kept across sessions in $.store.
+// Read from the plugin's /config options each time the module loads; a
+// change in /config reloads the module with the new values.
 let enabled = true
 let theme: ThemeName = DEFAULT_THEME
-const STORE_KEY = 'enabled'
-const THEME_KEY = 'theme'
 const THEME_NAMES = Object.keys(THEMES).join(', ')
 
 // Replacing the row replaces Claude Code's gutter too, so the mod draws it:
@@ -23,6 +23,7 @@ const LABEL = /^(verified|inferred|unknown)(\s*(?:\([^)]*\))?\s*[:—–]|\s+-\s
 
 /** Bold labels anywhere, and a plain "Verified:" opening the line, by meaning. */
 export function labelSpans(spans: Span[]): Span[] {
+  if (!ON.labels) return spans
   const out = spans.map(s => {
     const ep = s.bold && !s.code ? epistemicOf(s.text) : undefined
     return ep ? { ...s, color: EPISTEMIC[ep] } : s
@@ -42,7 +43,7 @@ export function labelSpans(spans: Span[]): Span[] {
 
 function styleOf(s: Span) {
   const p: Record<string, unknown> = {}
-  const color = s.color ?? (s.code ? INLINE.code : s.bold ? INLINE.bold : undefined)
+  const color = s.color ?? (!ON.highlight ? undefined : s.code ? INLINE.code : s.bold ? INLINE.bold : undefined)
   if (color) p.color = color
   if (s.bold) p.bold = true
   if (s.italic) p.italic = true
@@ -54,21 +55,48 @@ function styleOf(s: Span) {
 
 const spansOut = ({ Text }: Els, spans: Span[]) => spans.map(s => <Text {...styleOf(s)}>{s.text}</Text>)
 
+/** Hands tables and callouts whose switch is off back as their markdown. */
+export function applyFeatures(blocks: Block[]): Block[] {
+  const out: Block[] = []
+  for (const b of blocks) {
+    const off =
+      (b.kind === 'table' && !ON.tables) ||
+      (b.kind === 'callout' && !(b.callout === 'decision' ? ON.decisions : ON.callouts))
+    if (off) pushMarkdown(out, b.source)
+    else if (b.kind === 'markdown') pushMarkdown(out, b.text)
+    else out.push(b.kind === 'callout' ? { ...b, body: applyFeatures(b.body) } : b)
+  }
+  return out
+}
+
 /** Whether the reply holds anything the mod draws differently. */
 export function hasOwnBlocks(blocks: Block[]): boolean {
   return blocks.some(b => {
-    if (b.kind === 'markdown') return false
-    if (b.kind !== 'flow') return true
-    return b.lines.some(l => {
-      if (l.task) return true
-      const spans = parseInline(l.text)
-      return spans.some(s => s.bold || s.code) || LABEL.test(spans[0]?.text ?? '')
-    })
+    switch (b.kind) {
+      case 'markdown':
+        return false
+      case 'heading':
+        return ON.headings || (ON.labels && epistemicOf(b.text) !== undefined)
+      case 'flow':
+        return b.lines.some(l => {
+          if (l.task && ON.taskLists) return true
+          const spans = parseInline(l.text)
+          if (ON.highlight && spans.some(s => s.bold || s.code)) return true
+          return ON.labels && (LABEL.test(spans[0]?.text ?? '') || spans.some(s => s.bold && epistemicOf(s.text)))
+        })
+      default:
+        return true
+    }
   })
 }
 
-function flowLine(els: Els, l: FlowLine, choices = false) {
+function flowLine(els: Els, line: FlowLine, choices = false) {
   const { Box, Text } = els
+  // With task lists off, a task item reads as written: "[ ] ..." text.
+  const l: FlowLine =
+    line.task && !ON.taskLists
+      ? { indent: line.indent, marker: line.marker, text: `${line.task === 'done' ? '[x]' : '[ ]'} ${line.text}` }
+      : line
   let spans = labelSpans(parseInline(l.text))
   // A done task reads as finished: dimmed and struck through, colors kept off.
   if (l.task === 'done') spans = spans.map(s => ({ text: s.text, dim: true, strike: true }))
@@ -96,13 +124,13 @@ function flowLine(els: Els, l: FlowLine, choices = false) {
 function heading(els: Els, level: number, text: string) {
   const { Text } = els
   const ep = epistemicOf(text)
-  const color = ep ? EPISTEMIC[ep] : level <= 2 ? HEADING.major : HEADING.minor
+  const color =
+    ep && ON.labels ? EPISTEMIC[ep] : !ON.headings ? undefined : level <= 2 ? HEADING.major : HEADING.minor
   const words = plain(parseInline(text))
-  return (
-    <Text bold color={color} underline={level === 1}>
-      {words}
-    </Text>
-  )
+  const style: Record<string, unknown> = { bold: true }
+  if (color) style.color = color
+  if (level === 1 && ON.headings) style.underline = true
+  return <Text {...style}>{words}</Text>
 }
 
 export function renderBlocks(els: Els, blocks: Block[], width: number, choices = false): RenderChildren[] {
@@ -118,7 +146,7 @@ export function renderBlocks(els: Els, blocks: Block[], width: number, choices =
       case 'table': {
         const lines = layoutTable(b, width)
         if (!lines) return <Markdown text={tableSource(b)} />
-        const summary = statusSummary(b)
+        const summary = ON.countLine ? statusSummary(b) : undefined
         return (
           <Box flexDirection="column">
             {lines.map(spans => <Text wrap="truncate-end">{spansOut(els, spans)}</Text>)}
@@ -176,15 +204,26 @@ function tableSource(b: Extract<Block, { kind: 'table' }>): string {
   return [row(b.header), `|${sep.join('|')}|`, ...b.rows.map(row)].join('\n')
 }
 
-export const register: Register = on => {
+// The /config row key of one of this plugin's options, as the engine names it.
+async function configKey($: EngineInterface, field: string) {
+  try {
+    const rows = await $.config.list()
+    const row = rows.find(r => r.key.startsWith('claudecolors') && r.key.endsWith(`.${field}`))
+    if (row) return row.key
+  } catch {}
+  return `claudecolors.${field}`
+}
+
+export const register: Register = (on, options) => {
+  setFeatures(options)
+  enabled = options.enabled !== false
+  theme = isThemeName(options.theme) ? options.theme : DEFAULT_THEME
+  applyTheme(theme)
+
   on('session.start', async ($, e, next) => {
-    enabled = (await $.store.get(STORE_KEY)) !== false
-    const stored = await $.store.get(THEME_KEY)
-    theme = isThemeName(stored) ? stored : DEFAULT_THEME
-    applyTheme(theme)
     await $.command.register({
       name: 'colors',
-      description: 'Colored replies: on, off, theme <name>, or show the current state',
+      description: 'Colored replies: on, off, theme <name>, or show what is on',
       argumentHint: '[on|off|theme <name>]',
       isTerminalOnly: true,
     })
@@ -193,6 +232,10 @@ export const register: Register = on => {
 
   on('command.run', { command: 'colors' }, async ($, e) => {
     const arg = e.args.trim().toLowerCase()
+    const set = async (field: string, value: boolean | string) => {
+      await $.config.set({ key: await configKey($, field), value })
+      $.ui.invalidate('ui.render')
+    }
     const themeArg = /^theme(?:\s+(\S+))?$/.exec(arg)
     if (themeArg) {
       const name = themeArg[1]
@@ -200,28 +243,29 @@ export const register: Register = on => {
       if (!isThemeName(name)) return { text: `No theme "${name}". Available: ${THEME_NAMES}.` }
       theme = name
       applyTheme(theme)
-      await $.store.set(THEME_KEY, theme)
-      $.ui.invalidate('ui.render')
+      await set('theme', name)
       return { text: `claudecolors theme: ${theme}.` }
     }
     if (arg === 'on' || arg === 'off') {
       enabled = arg === 'on'
-      await $.store.set(STORE_KEY, enabled)
-      $.ui.invalidate('ui.render')
+      await set('enabled', enabled)
     } else if (arg !== '') {
       return { text: 'Usage: /colors [on|off|theme <name>]' }
     }
+    if (!enabled) return { text: 'claudecolors is off: replies use the normal look. /colors on to switch back.' }
+    const off = FEATURES.filter(f => !ON[f])
     return {
-      text: enabled
-        ? `claudecolors is on (theme: ${theme}). /colors off for the normal look.`
-        : 'claudecolors is off: replies use the normal look. /colors on to switch back.',
+      text:
+        `claudecolors is on (theme: ${theme}). ` +
+        (off.length ? `Switched off: ${off.join(', ')}. ` : 'Every highlight is on. ') +
+        'Turn highlights on or off in /config.',
     }
   })
 
   on('ui.render', { component: 'AssistantMessage' }, ($, e, next) => {
     if (!enabled || e.surface !== 'terminal' || e.props.isSummary) return next(e)
 
-    const blocks = parseBlocks(e.props.text)
+    const blocks = applyFeatures(parseBlocks(e.props.text))
     if (!hasOwnBlocks(blocks)) return next(e)
 
     const els = $.ui.resolve(e)

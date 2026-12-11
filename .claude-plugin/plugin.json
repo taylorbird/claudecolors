@@ -1,8 +1,82 @@
 {
   "name": "claudecolors",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Redraws Claude's replies in the terminal with color that carries meaning: verified/inferred/unknown, decision and disagreement callouts, status words, headings, boxed tables.",
-  "author": { "name": "taylorbird" },
+  "author": {
+    "name": "taylorbird"
+  },
   "license": "MIT",
-  "repository": "https://github.com/taylorbird/claudecolors"
+  "repository": "https://github.com/taylorbird/claudecolors",
+  "userConfig": {
+    "enabled": {
+      "type": "boolean",
+      "title": "Enabled",
+      "description": "Draw replies with claudecolors. Off hands every reply back to Claude Code's own look. /colors on and /colors off set this too.",
+      "default": true
+    },
+    "theme": {
+      "type": "string",
+      "title": "Theme",
+      "description": "Color palette. after-hours: warm and dark. classic: the original palette.",
+      "default": "after-hours",
+      "options": [
+        "after-hours",
+        "classic"
+      ]
+    },
+    "labels": {
+      "type": "boolean",
+      "title": "Verified / Inferred / Unknown",
+      "description": "Color those labels and headings green, amber and grey.",
+      "default": true
+    },
+    "decisions": {
+      "type": "boolean",
+      "title": "Decision band",
+      "description": "Draw > [!DECISION] as a filled band with its options as choices.",
+      "default": true
+    },
+    "callouts": {
+      "type": "boolean",
+      "title": "Callout boxes",
+      "description": "Draw > [!DISAGREE], [!NOTE], [!TIP], [!IMPORTANT], [!WARNING] and [!CAUTION] as colored boxes.",
+      "default": true
+    },
+    "tables": {
+      "type": "boolean",
+      "title": "Boxed tables",
+      "description": "Draw tables boxed and fitted to the terminal width.",
+      "default": true
+    },
+    "statusColors": {
+      "type": "boolean",
+      "title": "Status colors in tables",
+      "description": "Color status words such as Done, In Progress, Backlog and failed at the start of table cells.",
+      "default": true
+    },
+    "countLine": {
+      "type": "boolean",
+      "title": "Status count line",
+      "description": "Add a line like ✓ 2 · ● 1 · ✗ 1 under a table of statuses.",
+      "default": true
+    },
+    "taskLists": {
+      "type": "boolean",
+      "title": "Task lists",
+      "description": "Draw - [ ] and - [x] items as boxes, done items dimmed and struck through.",
+      "default": true
+    },
+    "headings": {
+      "type": "boolean",
+      "title": "Heading colors",
+      "description": "Draw headings in the heading color.",
+      "default": true
+    },
+    "highlight": {
+      "type": "boolean",
+      "title": "Bold and code highlight",
+      "description": "Draw **bold** and `inline code` in highlight colors.",
+      "default": true
+    }
+  }
 }

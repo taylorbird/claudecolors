@@ -22,8 +22,8 @@ falls back to Claude Code's normal look.
 - **Headings** in a heading color, and **bold** in a highlight color.
 - **Task lists** as `[ ]` and `[✓]`, done items dimmed and struck through.
 - A **count line** under a status table, like `✓ 2 · ● 1 · ✗ 1`.
-- Two themes: `after-hours` (the default, warm and dark) and `classic`.
-  Switch with `/colors theme classic` or `/colors theme after-hours`.
+- Two themes, `after-hours` (the default, warm and dark) and `classic`, and
+  a switch for each highlight: see Settings.
 
 Code blocks, plain quotes, HTML and anything else are left to Claude Code.
 Colors and the status-word list are in `hooks/palette.ts`.
@@ -45,7 +45,8 @@ At the prompt of a Claude Code terminal session:
 /plugin install claudecolors --marketplace taylorbird/claudecolors
 ```
 
-Answer `y` to add the marketplace, then pick a scope.
+Answer `y` to add the marketplace, then pick a scope. The install also
+offers the settings below; every one starts on.
 
 From a shell:
 
@@ -53,12 +54,36 @@ From a shell:
 claude plugin install claudecolors --marketplace taylorbird/claudecolors
 ```
 
-## Switching it off
+## Settings
 
-- `/colors` shows whether the mod is on and which theme it uses.
-- `/colors off` hands every reply back to the normal renderer, and stays off
-  in new sessions until `/colors on`.
-- `/plugin` can disable or uninstall the mod entirely.
+Everything is a row in `/config` (search for `claudecolors`):
+
+| Row | What it does |
+|---|---|
+| Enabled | The whole mod. Off hands every reply back to Claude Code's own look. |
+| Theme | `after-hours` (default) or `classic`. |
+| Verified / Inferred / Unknown | Color those labels and headings. |
+| Decision band | Draw `[!DECISION]` as a filled band with choices. |
+| Callout boxes | Draw the other `[!…]` callouts as colored boxes. |
+| Boxed tables | Draw tables boxed and fitted to the width. |
+| Status colors in tables | Color status words at the start of cells. |
+| Status count line | Add the `✓ 2 · ● 1 · ✗ 1` line under status tables. |
+| Task lists | Draw `- [ ]` and `- [x]` items as boxes. |
+| Heading colors | Draw headings in the heading color. |
+| Bold and code highlight | Draw `**bold**` and `` `code` `` in highlight colors. |
+
+A highlight that is off falls back to Claude Code's normal look for that part
+of the reply. Changes apply at once.
+
+Shortcuts: `/colors` says what is on, `/colors off` and `/colors on` flip
+Enabled, and `/colors theme classic` or `/colors theme after-hours` sets the
+theme. `/plugin` can disable or uninstall the mod.
+
+## Known limit
+
+A reply taller than the terminal when it finishes keeps Claude Code's own
+look: the terminal cannot redraw rows that have already scrolled away. Shorter
+replies, and the parts of a reply still on screen, are drawn in color.
 
 ## Developing
 
