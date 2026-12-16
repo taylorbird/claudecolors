@@ -41,7 +41,7 @@ export const THEMES = {
 
 export type ThemeName = keyof typeof THEMES
 // The theme a session starts with until /colors theme picks another.
-export const DEFAULT_THEME: ThemeName = 'after-hours'
+export const DEFAULT_THEME: ThemeName = 'classic'
 
 export const isThemeName = (name: unknown): name is ThemeName =>
   typeof name === 'string' && Object.hasOwn(THEMES, name)
@@ -67,6 +67,17 @@ const TITLES: Record<CalloutKind, string> = {
 export const CALLOUT = Object.fromEntries(
   (Object.keys(TITLES) as CalloutKind[]).map(k => [k, { color: THEMES[DEFAULT_THEME].callout[k], title: TITLES[k] }]),
 ) as Record<CalloutKind, { color: string; title: string }>
+
+// Dark text for a bright fill, and the ground a tint is mixed over.
+export const ON_FILL = '#16101a'
+const GROUND = '#14121a'
+
+/** The color mixed over a dark ground: a quiet fill that keeps its hue. */
+export function tint(color: string, amount: number): string {
+  const at = (hex: string, i: number) => parseInt(hex.slice(i, i + 2), 16)
+  const mix = (i: number) => Math.round(at(color, i) * amount + at(GROUND, i) * (1 - amount))
+  return '#' + [1, 3, 5].map(i => mix(i).toString(16).padStart(2, '0')).join('')
+}
 
 export function applyTheme(name: ThemeName) {
   const t: Theme = THEMES[name]

@@ -21,6 +21,8 @@ const TABLE_SEP = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/
 const LIST_ITEM = /^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/
 const TASK = /^\[([ xX✓])\]\s+(.*)$/
 const ALERT = /^\[!([\w-]+)\]\s*(.*)$/
+// A line opening with a label starts a finding of its own, not a continuation.
+const LABEL_LINE = /^(?:\*\*|__)?(?:verified|inferred|unknown)(?:\*\*|__)?\s*(?:\([^)]*\))?\s*(?:\*\*|__)?\s*[:—–]/i
 const QUOTE = /^\s{0,3}>\s?/
 
 const CALLOUTS: Record<string, CalloutKind> = {
@@ -153,7 +155,7 @@ export function parseBlocks(source: string): Block[] {
             ? { indent: item[1]!.length, marker: item[2]!, text: task[2]!, task: task[1] === ' ' ? 'open' : 'done' }
             : { indent: item[1]!.length, marker: item[2]!, text: item[3]! },
         )
-      } else if (last) {
+      } else if (last && !(last.marker === '' && LABEL_LINE.test(l.trim()))) {
         last.text += (last.text.endsWith('  ') ? '\n' : ' ') + l.trim()
       } else {
         flow.push({ indent: 0, marker: '', text: l.trim() })

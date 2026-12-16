@@ -32,9 +32,9 @@ test('Verified / Inferred / Unknown headings draw in green, amber, grey', async 
   engineDraws(on)
   const ui = await mount($, '## Verified\n- a\n\n## Inferred\n- b\n\n### Unknown: who owns it\n- c')
 
-  expect((await ui.find({ type: 'Text', text: /^Verified$/ }))?.props.color).toBe('#4ade80')
-  expect((await ui.find({ type: 'Text', text: /^Inferred$/ }))?.props.color).toBe('#f59e0b')
-  expect((await ui.find({ type: 'Text', text: /^Unknown/ }))?.props.color).toBe('#8b7b6f')
+  expect((await ui.find({ type: 'Text', text: /^Verified$/ }))?.props.color).toBe('#4ec96b')
+  expect((await ui.find({ type: 'Text', text: /^Inferred$/ }))?.props.color).toBe('#e8a33d')
+  expect((await ui.find({ type: 'Text', text: /^Unknown/ }))?.props.color).toBe('#8a8f98')
   expect(await ui.find({ type: 'Text', text: /engine/ })).toBeUndefined()
   await ui.unmount()
 })
@@ -43,20 +43,20 @@ test('labels inside running text take their meaning color', async ($, on) => {
   engineDraws(on)
   const ui = await mount($, '- **Inferred:** the cache is stale\n- Verified: the log shows it\n- plain **bold**')
 
-  expect((await ui.find({ type: 'Text', text: /^Inferred:$/ }))?.props.color).toBe('#f59e0b')
-  expect((await ui.find({ type: 'Text', text: /^Verified:$/ }))?.props.color).toBe('#4ade80')
-  expect((await ui.find({ type: 'Text', text: /^bold$/ }))?.props.color).toBe('#5eead4')
+  expect((await ui.find({ type: 'Text', text: /^Inferred:$/ }))?.props.color).toBe('#e8a33d')
+  expect((await ui.find({ type: 'Text', text: /^Verified:$/ }))?.props.color).toBe('#4ec96b')
+  expect((await ui.find({ type: 'Text', text: /^bold$/ }))?.props.color).toBe('#f5a6d8')
   await ui.unmount()
 })
 
-test('a decision callout draws as a colored box with its title', async ($, on) => {
+test('a callout draws as a box with a tinted title bar', async ($, on) => {
   engineDraws(on)
   const ui = await mount($, '> [!IMPORTANT] Needs your decision\n> Merge now or wait for CI?')
 
-  const title = await ui.find({ type: 'Text', text: /^Needs your decision$/ })
-  expect(title?.props.color).toBe('#c084fc')
+  const title = await ui.find({ type: 'Text', text: /^NEEDS YOUR DECISION$/ })
+  expect(title?.props.color).toBe('#d670d6')
   const boxes = await ui.findAll({ type: 'Box' })
-  expect(boxes.some(b => b.props.borderStyle === 'round' && b.props.borderColor === '#c084fc')).toBe(true)
+  expect(boxes.some(b => b.props.borderStyle === 'single')).toBe(true)
   await ui.unmount()
 })
 
@@ -64,7 +64,7 @@ test('a disagree callout without a title gets "I disagree"', async ($, on) => {
   engineDraws(on)
   const ui = await mount($, '> [!DISAGREE]\n> I think the retry hides the bug.')
 
-  expect((await ui.find({ type: 'Text', text: /^I disagree$/ }))?.props.color).toBe('#fbbf24')
+  expect((await ui.find({ type: 'Text', text: /^⚑ I DISAGREE$/ }))?.props.color).toBe('#ff8f40')
   await ui.unmount()
 })
 
@@ -74,9 +74,9 @@ test('a table draws boxed, sized to the viewport, status words colored', async (
   const ui = await mount($, md, 'terminal', 60)
 
   expect((await ui.find({ type: 'Text', text: /^┌─/ }))).toBeDefined()
-  expect((await ui.find({ type: 'Text', text: /^Done$/ }))?.props.color).toBe('#4ade80')
-  expect((await ui.find({ type: 'Text', text: /^In Progress$/ }))?.props.color).toBe('#f59e0b')
-  expect((await ui.find({ type: 'Text', text: /^failed$/ }))?.props.color).toBe('#ff6b6b')
+  expect((await ui.find({ type: 'Text', text: /^Done$/ }))?.props.color).toBe('#4ec96b')
+  expect((await ui.find({ type: 'Text', text: /^In Progress$/ }))?.props.color).toBe('#e8a33d')
+  expect((await ui.find({ type: 'Text', text: /^failed$/ }))?.props.color).toBe('#f2545b')
   await ui.unmount()
 })
 
@@ -136,8 +136,8 @@ test('task lists: open boxes grey, done boxes green with the text struck through
   const ui = await mount($, '- [ ] write tests\n- [x] ship **v1**')
 
   const colorsOf = async (text: RegExp) => (await ui.findAll({ type: 'Text', text })).map(t => t.props.color)
-  expect(await colorsOf(/^\[ \] $/)).toContain('#8b7b6f')
-  expect(await colorsOf(/^\[✓\] $/)).toContain('#4ade80')
+  expect(await colorsOf(/^\[ \] $/)).toContain('#8a8f98')
+  expect(await colorsOf(/^\[✓\] $/)).toContain('#4ec96b')
   const done = await ui.find({ type: 'Text', text: /^v1$/ })
   expect(done?.props.strikethrough).toBe(true)
   expect(done?.props.color).toBeUndefined()
@@ -149,21 +149,45 @@ test('a status table gets a count line under it', async ($, on) => {
   const md = '| Item | Status |\n|---|---|\n| a | Done |\n| b | Done |\n| c | failed |'
   const ui = await mount($, md)
 
-  expect((await ui.find({ type: 'Text', text: /^✓ 2$/ }))?.props.color).toBe('#4ade80')
-  expect((await ui.find({ type: 'Text', text: /^✗ 1$/ }))?.props.color).toBe('#ff6b6b')
+  expect((await ui.find({ type: 'Text', text: /^✓ 2$/ }))?.props.color).toBe('#4ec96b')
+  expect((await ui.find({ type: 'Text', text: /^✗ 1$/ }))?.props.color).toBe('#f2545b')
   await ui.unmount()
 })
 
-test('a decision draws as a filled band with its options as choices', async ($, on) => {
+test('a decision draws as a tinted card, the recommended choice filled', async ($, on) => {
   engineDraws(on)
-  const ui = await mount($, '> [!DECISION]\n> Where should it go?\n> - **A** here\n> - **B** there')
+  const ui = await mount($, '> [!DECISION]\n> Where should it go?\n> - **A** here\n> - **B** there ★')
 
   const boxes = await ui.findAll({ type: 'Box' })
-  expect(boxes.some(b => b.props.backgroundColor === '#c084fc')).toBe(true)
-  expect(boxes.some(b => b.props.borderStyle !== undefined)).toBe(false)
-  expect(await ui.find({ type: 'Text', text: /^◆ NEEDS YOUR DECISION$/ })).toBeDefined()
-  expect((await ui.findAll({ type: 'Text', text: /^○ $/ })).length).toBeGreaterThanOrEqual(2)
+  expect(boxes.some(b => b.props.backgroundColor)).toBe(true)
+  expect((await ui.find({ type: 'Text', text: /^┃\n/ }))?.props.color).toBe('#d670d6')
+  expect(await ui.find({ type: 'Text', text: /^◆ Needs your decision$/ })).toBeDefined()
+  expect((await ui.findAll({ type: 'Text', text: /^Where should it go\?$/ })).some(t => t.props.bold)).toBe(true)
+  expect(await ui.find({ type: 'Text', text: /^○ $/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^● $/ })).toBeDefined()
   await ui.unmount()
+})
+
+test('headings: a band, a chip, then colored text', async ($, on) => {
+  engineDraws(on)
+  const ui = await mount($, '# Top\n\n## Mid\n\n### Low')
+
+  const fills = (await ui.findAll({ type: 'Box' })).filter(b => b.props.backgroundColor)
+  expect(fills.map(b => b.text)).toEqual(['TOP', 'Mid'])
+  expect(fills[0]!.props.backgroundColor).toBe('#7aa2f7')
+  expect((await ui.find({ type: 'Text', text: /^Low$/ }))?.props.color).toBe('#89b4fa')
+  await ui.unmount()
+})
+
+test('each labeled finding gets its own bar, in a list or on plain lines', async ($, on) => {
+  engineDraws(on)
+  for (const md of ['- **Verified:** a\n- **Inferred:** b', '**Verified:** a\n**Inferred:** b']) {
+    const ui = await mount($, md)
+    const bars = await ui.findAll({ type: 'Text', text: /^┃\n/ })
+    expect(bars.map(b => b.props.color)).toEqual(['#4ec96b', '#e8a33d'])
+    expect(await ui.find({ type: 'Text', text: /^Inferred: b$/ })).toBeDefined()
+    await ui.unmount()
+  }
 })
 
 // Stands in for the engine's /config: records each change the mod makes.
@@ -184,7 +208,7 @@ test('/colors off and on write the Enabled row in /config', async ($, on) => {
   const set = configStandIn(on)
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
 
-  expect((await $.command.run(cmd('off'))).text).toContain('off')
+  expect((await $.command.run(cmd('off'))).text).toContain('Off')
   expect(set['claudecolors.enabled']).toBe(false)
   let ui = await mount($, '## Verified\n- a')
   expect((await ui.find({ type: 'Text', text: /engine/ }))?.text).toBe('engine')
@@ -202,19 +226,19 @@ test('/colors theme writes the Theme row and recolors', async ($, on) => {
   const set = configStandIn(on)
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
 
-  expect((await $.command.run(cmd('theme nope'))).text).toContain('classic')
-  await $.command.run(cmd('theme classic'))
-  expect(set['claudecolors.theme']).toBe('classic')
-  const ui = await mount($, '## Verified\n- a **b**')
-  expect((await ui.find({ type: 'Text', text: /^Verified$/ }))?.props.color).toBe('#4ec96b')
-  await ui.unmount()
+  expect((await $.command.run(cmd('theme nope'))).text).toContain('after-hours')
   await $.command.run(cmd('theme after-hours'))
+  expect(set['claudecolors.theme']).toBe('after-hours')
+  const ui = await mount($, '## Verified\n- a **b**')
+  expect((await ui.find({ type: 'Text', text: /^Verified$/ }))?.props.color).toBe('#4ade80')
+  await ui.unmount()
+  await $.command.run(cmd('theme classic'))
 })
 
-test('the Theme option picks the palette at load', { options: { theme: 'classic' } }, async ($, on) => {
+test('the Theme option picks the palette at load', { options: { theme: 'after-hours' } }, async ($, on) => {
   engineDraws(on)
   const ui = await mount($, '## Verified\n- a')
-  expect((await ui.find({ type: 'Text', text: /^Verified$/ }))?.props.color).toBe('#4ec96b')
+  expect((await ui.find({ type: 'Text', text: /^Verified$/ }))?.props.color).toBe('#4ade80')
   await ui.unmount()
 })
 
@@ -269,7 +293,7 @@ test('task lists off: items read as written', { options: { taskLists: false } },
 test('labels off: a Verified heading takes the plain heading color', { options: { labels: false } }, async ($, on) => {
   engineDraws(on)
   const ui = await mount($, '## Verified\n- a')
-  expect((await ui.find({ type: 'Text', text: /^Verified$/ }))?.props.color).toBe('#60a5fa')
+  expect((await ui.find({ type: 'Text', text: /^Verified$/ }))?.props.color).toBe('#89b4fa')
   await ui.unmount()
 })
 

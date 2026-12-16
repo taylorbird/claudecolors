@@ -3,7 +3,8 @@ import { parseBlocks, pushMarkdown, type Block, type FlowLine } from './blocks'
 import { FEATURES, ON, setFeatures } from './features'
 import { parseInline, plain, type Span } from './inline'
 import {
-  CALLOUT, DEFAULT_THEME, EPISTEMIC, HEADING, INLINE, STATUS, TABLE, THEMES, applyTheme, epistemicOf, isThemeName, type ThemeName,
+  CALLOUT, DEFAULT_THEME, EPISTEMIC, HEADING, INLINE, ON_FILL, STATUS, TABLE, THEMES, applyTheme, epistemicOf, isThemeName, tint,
+  type ThemeName,
 } from './palette'
 import { layoutTable, statusSummary } from './table'
 import { setupRequest } from './setup'
@@ -92,6 +93,29 @@ export function hasOwnBlocks(blocks: Block[]): boolean {
   })
 }
 
+// A bar down the left of `content`, as tall as it is. The "quote" border style
+// keeps a blank row above and below, so the bar is a column of its own: more
+// rows than any finding needs, out of the flow, clipped to the content's height.
+const BAR = Array(200).fill('┃').join('\n')
+function barred({ Box, Text }: Els, color: string, content: RenderChildren, fill?: string) {
+  return (
+    <Box flexDirection="row" {...(fill ? { backgroundColor: fill } : {})}>
+      <Box width={1} flexShrink={0} overflow="hidden">
+        <Box position="absolute" top={0} left={0}>
+          <Text color={color}>{BAR}</Text>
+        </Box>
+      </Box>
+      <Box flexDirection="column" flexGrow={1} flexShrink={1} paddingLeft={1}>
+        {content}
+      </Box>
+    </Box>
+  )
+}
+
+/** Sets a recommendation's ★ apart in the active color. */
+const starSpans = (s: Span): Span[] =>
+  s.text.split(/(★)/).filter(t => t !== '').map(t => (t === '★' ? { text: t, color: STATUS.active } : { ...s, text: t }))
+
 function flowLine(els: Els, line: FlowLine, choices = false) {
   const { Box, Text } = els
   // With task lists off, a task item reads as written: "[ ] ..." text.
@@ -102,11 +126,25 @@ function flowLine(els: Els, line: FlowLine, choices = false) {
   let spans = labelSpans(parseInline(l.text))
   // A done task reads as finished: dimmed and struck through, colors kept off.
   if (l.task === 'done') spans = spans.map(s => ({ text: s.text, dim: true, strike: true }))
+  // A finding carries a bar in its meaning color down its left side, wrapped
+  // rows included. The bar stands in for a bullet; a number is kept.
+  const first = spans[0]
+  const ep = ON.labels && !l.task && first?.bold && !first.code ? epistemicOf(first.text) : undefined
+  if (ep) {
+    const number = /^\d/.test(l.marker) ? [{ text: l.marker + ' ' }] : []
+    return (
+      <Box marginLeft={l.indent}>
+        {barred(els, EPISTEMIC[ep], <Text>{spansOut(els, [...number, ...spans])}</Text>)}
+      </Box>
+    )
+  }
   if (!l.marker && l.indent === 0) return <Text>{spansOut(els, spans)}</Text>
+  const picked = choices && l.text.includes('★')
+  if (picked) spans = spans.flatMap(starSpans)
   const box =
     l.task === 'done' ? <Text color={STATUS.good} bold>[✓] </Text>
     : l.task === 'open' ? <Text color={STATUS.idle}>[ ] </Text>
-    : choices && l.marker ? <Text color={CALLOUT.decision.color}>○ </Text>
+    : choices && l.marker ? <Text color={CALLOUT.decision.color}>{picked ? '● ' : '○ '}</Text>
     : undefined
   return (
     <Box flexDirection="row">
@@ -123,16 +161,30 @@ function flowLine(els: Els, line: FlowLine, choices = false) {
   )
 }
 
+// Level 1 is a full-width band, level 2 a chip, deeper ones colored text. A
+// Verified, Inferred or Unknown heading is filled in its meaning color.
 function heading(els: Els, level: number, text: string) {
-  const { Text } = els
-  const ep = epistemicOf(text)
-  const color =
-    ep && ON.labels ? EPISTEMIC[ep] : !ON.headings ? undefined : level <= 2 ? HEADING.major : HEADING.minor
+  const { Box, Text } = els
+  const ep = ON.labels ? epistemicOf(text) : undefined
   const words = plain(parseInline(text))
-  const style: Record<string, unknown> = { bold: true }
-  if (color) style.color = color
-  if (level === 1 && ON.headings) style.underline = true
-  return <Text {...style}>{words}</Text>
+  if (!ON.headings) return ep ? <Text bold color={EPISTEMIC[ep]}>{words}</Text> : <Text bold>{words}</Text>
+  const major = ep ? EPISTEMIC[ep] : HEADING.major
+  const minor = ep ? EPISTEMIC[ep] : HEADING.minor
+  if (level === 1) {
+    return (
+      <Box backgroundColor={major} paddingX={1}>
+        <Text bold color={ON_FILL}>{words.toUpperCase()}</Text>
+      </Box>
+    )
+  }
+  if (level === 2) {
+    return (
+      <Box alignSelf="flex-start" backgroundColor={tint(major, 0.3)} paddingX={1}>
+        <Text bold color={minor}>{words}</Text>
+      </Box>
+    )
+  }
+  return <Text bold color={minor}>{words}</Text>
 }
 
 export function renderBlocks(els: Els, blocks: Block[], width: number, choices = false): RenderChildren[] {
@@ -159,13 +211,14 @@ export function renderBlocks(els: Els, blocks: Block[], width: number, choices =
       case 'callout': {
         if (b.callout === 'decision') return decision(els, b, width)
         const { color, title } = CALLOUT[b.callout]
+        const flag = b.callout === 'disagree' ? '⚑ ' : ''
         return (
-          <Box flexDirection="column" borderStyle="round" borderColor={color} paddingX={1}>
-            <Text bold color={color}>
-              {b.title ?? title}
-            </Text>
+          <Box flexDirection="column" borderStyle="single" borderColor={tint(color, 0.5)}>
+            <Box backgroundColor={tint(color, 0.22)} paddingX={1}>
+              <Text bold color={color}>{flag + (b.title ?? title).toUpperCase()}</Text>
+            </Box>
             {b.body.length > 0 && (
-              <Box flexDirection="column" gap={1}>
+              <Box flexDirection="column" gap={1} paddingX={1}>
                 {renderBlocks(els, b.body, width - 4)}
               </Box>
             )}
@@ -178,25 +231,32 @@ export function renderBlocks(els: Els, blocks: Block[], width: number, choices =
   })
 }
 
-// A decision is a question waiting on the reader, not a note: a filled
-// band in place of an outline, and its list items drawn as choices.
+// A decision is a question waiting on the reader, not a note: a tinted card
+// with an edge bar, its question in bold and its list items drawn as choices.
 function decision(els: Els, b: Extract<Block, { kind: 'callout' }>, width: number) {
   const { Box, Text } = els
   const color = CALLOUT.decision.color
-  const title = b.title ?? CALLOUT.decision.title
-  return (
-    <Box flexDirection="column">
-      <Box backgroundColor={color} paddingX={1}>
-        <Text color="#16101a" bold>
-          {'◆ ' + title.toUpperCase()}
-        </Text>
-      </Box>
-      {b.body.length > 0 && (
-        <Box flexDirection="column" gap={1} paddingLeft={2} paddingTop={1}>
-          {renderBlocks(els, b.body, width - 2, true)}
+  const body = [...b.body]
+  const head = body[0]
+  let question: Span[] | undefined
+  if (head?.kind === 'flow' && head.lines[0]?.marker === '') {
+    question = parseInline(head.lines[0].text).map(s => ({ ...s, bold: true, color: s.bold || s.code ? undefined : 'text' }))
+    if (head.lines.length > 1) body[0] = { ...head, lines: head.lines.slice(1) }
+    else body.shift()
+  }
+  return barred(
+    els,
+    color,
+    [
+      <Text bold color={color}>{'◆ ' + (b.title ?? CALLOUT.decision.title)}</Text>,
+      question && <Text>{spansOut(els, question)}</Text>,
+      body.length > 0 && (
+        <Box flexDirection="column" gap={1}>
+          {renderBlocks(els, body, width - 3, true)}
         </Box>
-      )}
-    </Box>
+      ),
+    ],
+    tint(color, 0.16),
   )
 }
 
@@ -248,9 +308,9 @@ export const register: Register = (on, options) => {
     }
     if (arg === 'setup' || arg === 'setup skip') {
       await $.store.set(SETUP_KEY, true)
-      if (arg === 'setup skip') return { text: 'claudecolors: setup note off. /colors setup still adds the CLAUDE.md line.' }
+      if (arg === 'setup skip') return { text: 'Setup note off. /colors setup still adds the CLAUDE.md line.' }
       await $.prompt.fill({ text: setupRequest(), mode: 'replace' })
-      return { text: 'claudecolors: the request is in your prompt box. Read it, then press Enter to send it.' }
+      return { text: 'The request is in your prompt box. Read it, then press Enter to send it.' }
     }
     const themeArg = /^theme(?:\s+(\S+))?$/.exec(arg)
     if (themeArg) {
@@ -260,7 +320,7 @@ export const register: Register = (on, options) => {
       theme = name
       applyTheme(theme)
       await set('theme', name)
-      return { text: `claudecolors theme: ${theme}.` }
+      return { text: `Theme set to ${theme}.` }
     }
     if (arg === 'on' || arg === 'off') {
       enabled = arg === 'on'
@@ -268,11 +328,11 @@ export const register: Register = (on, options) => {
     } else if (arg !== '') {
       return { text: 'Usage: /colors [on|off|theme <name>|setup|setup skip]' }
     }
-    if (!enabled) return { text: 'claudecolors is off: replies use the normal look. /colors on to switch back.' }
+    if (!enabled) return { text: 'Off: replies use the normal look. /colors on to switch back.' }
     const off = FEATURES.filter(f => !ON[f])
     return {
       text:
-        `claudecolors is on (theme: ${theme}). ` +
+        `On, theme ${theme}. ` +
         (off.length ? `Switched off: ${off.join(', ')}. ` : 'Every highlight is on. ') +
         'Turn highlights on or off in /config.',
     }

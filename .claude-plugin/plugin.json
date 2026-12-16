@@ -1,6 +1,6 @@
 {
   "name": "claudecolors",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Redraws Claude's replies in the terminal with color that carries meaning: verified/inferred/unknown, decision and disagreement callouts, status words, headings, boxed tables.",
   "author": {
     "name": "taylorbird"
@@ -17,29 +17,29 @@
     "theme": {
       "type": "string",
       "title": "Theme",
-      "description": "Color palette. after-hours: warm and dark. classic: the original palette.",
-      "default": "after-hours",
+      "description": "Color palette. classic: cool, with a pink highlight. after-hours: warm and dark.",
+      "default": "classic",
       "options": [
-        "after-hours",
-        "classic"
+        "classic",
+        "after-hours"
       ]
     },
     "labels": {
       "type": "boolean",
       "title": "Verified / Inferred / Unknown",
-      "description": "Color those labels and headings green, amber and grey.",
+      "description": "Put a green, amber or grey bar beside each Verified, Inferred or Unknown finding, and color those headings.",
       "default": true
     },
     "decisions": {
       "type": "boolean",
-      "title": "Decision band",
-      "description": "Draw > [!DECISION] as a filled band with its options as choices.",
+      "title": "Decision card",
+      "description": "Draw > [!DECISION] as a tinted card with its options as choices.",
       "default": true
     },
     "callouts": {
       "type": "boolean",
       "title": "Callout boxes",
-      "description": "Draw > [!DISAGREE], [!NOTE], [!TIP], [!IMPORTANT], [!WARNING] and [!CAUTION] as colored boxes.",
+      "description": "Draw > [!DISAGREE], [!NOTE], [!TIP], [!IMPORTANT], [!WARNING] and [!CAUTION] as boxes with a colored title bar.",
       "default": true
     },
     "tables": {
@@ -68,8 +68,8 @@
     },
     "headings": {
       "type": "boolean",
-      "title": "Heading colors",
-      "description": "Draw headings in the heading color.",
+      "title": "Heading fills",
+      "description": "Draw level-1 headings as a filled band, level-2 as a chip, and deeper ones in color.",
       "default": true
     },
     "highlight": {

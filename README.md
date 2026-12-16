@@ -8,21 +8,23 @@ falls back to Claude Code's normal look.
 ## What it colors
 
 - **Verified / Inferred / Unknown**: headings and labels (`**Verified:**`,
-  `Inferred:` at the start of a line) in green, amber and grey.
-- **Decisions**: `> [!DECISION]` draws as a filled band, "◆ NEEDS YOUR
-  DECISION", with its list items as `○` choices, so a question waiting on you
+  `Inferred:` at the start of a line) in green, amber and grey, with a bar
+  in that color beside each labeled finding.
+- **Decisions**: `> [!DECISION]` draws as a tinted card, "◆ Needs your
+  decision", with its list items as `○` choices (`●` for one marked ★), so a question waiting on you
   looks different from a note.
-- **Callouts** as colored boxes, using GitHub alert syntax:
-  - `> [!DISAGREE]`: Claude disagrees (yellow)
+- **Callouts** as boxes with a colored title bar, using GitHub alert syntax:
+  - `> [!DISAGREE]`: Claude disagrees (orange)
   - `> [!IMPORTANT]`, `> [!WARNING]`, `> [!CAUTION]`, `> [!NOTE]`, `> [!TIP]`
   - Text after the marker becomes the box title: `> [!NOTE] Before you merge`
 - **Tables** drawn boxed and fitted to the terminal width, with status words
   colored by meaning: Done / ✓ green, In Progress amber, Backlog grey,
   failed / ✗ red. A table too wide to fit goes back to the normal renderer.
-- **Headings** in a heading color, and **bold** in a highlight color.
+- **Headings**: level 1 as a filled band, level 2 as a chip, deeper ones in
+  color. **Bold** in a highlight color.
 - **Task lists** as `[ ]` and `[✓]`, done items dimmed and struck through.
 - A **count line** under a status table, like `✓ 2 · ● 1 · ✗ 1`.
-- Two themes, `after-hours` (the default, warm and dark) and `classic`, and
+- Two themes, `classic` (the default) and `after-hours` (warm and dark), and
   a switch for each highlight: see Settings.
 
 Code blocks, plain quotes, HTML and anything else are left to Claude Code.
@@ -64,15 +66,15 @@ Everything is a row in `/config` (search for `claudecolors`):
 | Row | What it does |
 |---|---|
 | Enabled | The whole mod. Off hands every reply back to Claude Code's own look. |
-| Theme | `after-hours` (default) or `classic`. |
-| Verified / Inferred / Unknown | Color those labels and headings. |
-| Decision band | Draw `[!DECISION]` as a filled band with choices. |
-| Callout boxes | Draw the other `[!…]` callouts as colored boxes. |
+| Theme | `classic` (default) or `after-hours`. |
+| Verified / Inferred / Unknown | Put a colored bar beside each finding and color those headings. |
+| Decision card | Draw `[!DECISION]` as a tinted card with choices. |
+| Callout boxes | Draw the other `[!…]` callouts as boxes with a title bar. |
 | Boxed tables | Draw tables boxed and fitted to the width. |
 | Status colors in tables | Color status words at the start of cells. |
 | Status count line | Add the `✓ 2 · ● 1 · ✗ 1` line under status tables. |
 | Task lists | Draw `- [ ]` and `- [x]` items as boxes. |
-| Heading colors | Draw headings in the heading color. |
+| Heading fills | Draw headings as a band, a chip or colored text. |
 | Bold and code highlight | Draw `**bold**` and `` `code` `` in highlight colors. |
 
 A highlight that is off falls back to Claude Code's normal look for that part
