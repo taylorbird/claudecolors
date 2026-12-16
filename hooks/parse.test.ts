@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import { parseBlocks } from './blocks'
 import { cellWidth, parseInline, plain, wrapSpans } from './inline'
-import { leadingStatus } from './palette'
+import { THEMES, leadingStatus, tint, type Theme } from './palette'
 import { columnWidths, layoutTable, statusSummary } from './table'
 
 test('blocks: headings, callouts, tables, flow, fences', async () => {
@@ -156,4 +156,40 @@ test('status summary: counts the column with the most status words', async () =>
   expect(plain(summary)).toBe('✓ 2 · ● 1 · ✗ 1')
   expect(summary[0]?.color).toBe('#4ec96b')
   expect(statusSummary({ rows: [['a', 'Done'], ['b', 'nope']] })).toBeUndefined()
+})
+
+// WCAG contrast ratio between two hex colors.
+const contrast = (a: string, b: string) => {
+  const lum = (hex: string) => {
+    const [r, g, bl] = [1, 3, 5].map(i => {
+      const c = parseInt(hex.slice(i, i + 2), 16) / 255
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * bl!
+  }
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x)
+  return (hi! + 0.05) / (lo! + 0.05)
+}
+
+test('light theme: every text color reads on white and on its own fill', async () => {
+  const t: Theme = THEMES.light
+  const { ground, onFill } = t.surface
+  const low: string[] = []
+  const check = (name: string, fg: string, bg: string) => {
+    const c = contrast(fg, bg)
+    if (c < 4.5) low.push(`${name} ${c.toFixed(2)}`)
+  }
+  const onGround = { ...t.epistemic, ...t.inline, ...t.callout, ...t.status, ...t.heading, header: t.table.header }
+  for (const [k, v] of Object.entries(onGround)) check(k, v, ground)
+  for (const [k, v] of Object.entries(t.callout)) check(`${k} title`, v, tint(v, 0.22, ground))
+  for (const [k, v] of Object.entries(t.epistemic)) {
+    check(`${k} chip`, v, tint(v, 0.3, ground))
+    check(`${k} band`, onFill, v)
+  }
+  check('chip', t.heading.minor, tint(t.heading.major, 0.3, ground))
+  check('band', onFill, t.heading.major)
+  // Text inside a decision card sits on its tint.
+  const card = tint(t.callout.decision, 0.16, ground)
+  for (const [k, v] of Object.entries({ ...t.inline, ...t.status, ...t.epistemic, decision: t.callout.decision })) check(`${k} in card`, v, card)
+  expect(low).toEqual([])
 })

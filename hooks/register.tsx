@@ -3,7 +3,7 @@ import { parseBlocks, pushMarkdown, type Block, type FlowLine } from './blocks'
 import { FEATURES, ON, setFeatures } from './features'
 import { parseInline, plain, type Span } from './inline'
 import {
-  CALLOUT, DEFAULT_THEME, EPISTEMIC, HEADING, INLINE, ON_FILL, STATUS, TABLE, THEMES, applyTheme, epistemicOf, isThemeName, tint,
+  CALLOUT, DEFAULT_THEME, EPISTEMIC, HEADING, INLINE, STATUS, SURFACE, TABLE, THEMES, applyTheme, epistemicOf, isThemeName, tint,
   type ThemeName,
 } from './palette'
 import { layoutTable, statusSummary } from './table'
@@ -173,7 +173,7 @@ function heading(els: Els, level: number, text: string) {
   if (level === 1) {
     return (
       <Box backgroundColor={major} paddingX={1}>
-        <Text bold color={ON_FILL}>{words.toUpperCase()}</Text>
+        <Text bold color={SURFACE.onFill}>{words.toUpperCase()}</Text>
       </Box>
     )
   }

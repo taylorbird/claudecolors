@@ -1,6 +1,6 @@
 {
   "name": "claudecolors",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Redraws Claude's replies in the terminal with color that carries meaning: verified/inferred/unknown, decision and disagreement callouts, status words, headings, boxed tables.",
   "author": {
     "name": "taylorbird"
@@ -17,11 +17,12 @@
     "theme": {
       "type": "string",
       "title": "Theme",
-      "description": "Color palette. classic: cool, with a pink highlight. after-hours: warm and dark.",
+      "description": "Color palette. classic: cool, with a pink highlight. after-hours: warm and dark. light: for terminals with a light background.",
       "default": "classic",
       "options": [
         "classic",
-        "after-hours"
+        "after-hours",
+        "light"
       ]
     },
     "labels": {

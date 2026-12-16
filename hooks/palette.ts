@@ -11,7 +11,11 @@ export type Theme = {
   table: { border: string; header: string }
   callout: Record<CalloutKind, string>
   status: Record<Status, string>
+  // The background fills are mixed over, and the text on a full-strength fill.
+  surface: { ground: string; onFill: string }
 }
+
+const DARK = { ground: '#14121a', onFill: '#16101a' }
 
 export const THEMES = {
   classic: {
@@ -24,6 +28,7 @@ export const THEMES = {
       caution: '#f2545b', note: '#58a6ff', tip: '#4ec96b',
     },
     status: { good: '#4ec96b', active: '#e8a33d', idle: '#8a8f98', bad: '#f2545b' },
+    surface: DARK,
   },
   // Warm and dark: soft accents for a near-black, brown-tinted ground.
   'after-hours': {
@@ -36,6 +41,20 @@ export const THEMES = {
       caution: '#ff6b6b', note: '#60a5fa', tip: '#4ade80',
     },
     status: { good: '#4ade80', active: '#f59e0b', idle: '#8b7b6f', bad: '#ff6b6b' },
+    surface: DARK,
+  },
+  // For light terminals: dark text colors over pale fills.
+  light: {
+    epistemic: { verified: '#14532d', inferred: '#7c3a00', unknown: '#4b5563' },
+    heading: { major: '#1d4ed8', minor: '#1e3a8a' },
+    inline: { bold: '#be185d', code: '#6d28d9' },
+    table: { border: '#9ca3af', header: '#1d4ed8' },
+    callout: {
+      decision: '#86198f', disagree: '#9a3412', important: '#86198f', warning: '#9a3412',
+      caution: '#991b1b', note: '#1d4ed8', tip: '#166534',
+    },
+    status: { good: '#166534', active: '#92400e', idle: '#4b5563', bad: '#b91c1c' },
+    surface: { ground: '#ffffff', onFill: '#ffffff' },
   },
 } satisfies Record<string, Theme>
 
@@ -53,6 +72,7 @@ export const HEADING = { ...THEMES[DEFAULT_THEME].heading }
 export const INLINE = { ...THEMES[DEFAULT_THEME].inline }
 export const TABLE = { ...THEMES[DEFAULT_THEME].table }
 export const STATUS = { ...THEMES[DEFAULT_THEME].status }
+export const SURFACE: Theme['surface'] = { ...THEMES[DEFAULT_THEME].surface }
 
 const TITLES: Record<CalloutKind, string> = {
   decision: 'Needs your decision',
@@ -68,14 +88,10 @@ export const CALLOUT = Object.fromEntries(
   (Object.keys(TITLES) as CalloutKind[]).map(k => [k, { color: THEMES[DEFAULT_THEME].callout[k], title: TITLES[k] }]),
 ) as Record<CalloutKind, { color: string; title: string }>
 
-// Dark text for a bright fill, and the ground a tint is mixed over.
-export const ON_FILL = '#16101a'
-const GROUND = '#14121a'
-
-/** The color mixed over a dark ground: a quiet fill that keeps its hue. */
-export function tint(color: string, amount: number): string {
+/** The color mixed over the theme's ground: a quiet fill that keeps its hue. */
+export function tint(color: string, amount: number, ground = SURFACE.ground): string {
   const at = (hex: string, i: number) => parseInt(hex.slice(i, i + 2), 16)
-  const mix = (i: number) => Math.round(at(color, i) * amount + at(GROUND, i) * (1 - amount))
+  const mix = (i: number) => Math.round(at(color, i) * amount + at(ground, i) * (1 - amount))
   return '#' + [1, 3, 5].map(i => mix(i).toString(16).padStart(2, '0')).join('')
 }
 
@@ -86,6 +102,7 @@ export function applyTheme(name: ThemeName) {
   Object.assign(INLINE, t.inline)
   Object.assign(TABLE, t.table)
   Object.assign(STATUS, t.status)
+  Object.assign(SURFACE, t.surface)
   for (const k of Object.keys(CALLOUT) as CalloutKind[]) CALLOUT[k].color = t.callout[k]
 }
 

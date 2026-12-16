@@ -24,7 +24,8 @@ falls back to Claude Code's normal look.
   color. **Bold** in a highlight color.
 - **Task lists** as `[ ]` and `[✓]`, done items dimmed and struck through.
 - A **count line** under a status table, like `✓ 2 · ● 1 · ✗ 1`.
-- Two themes, `classic` (the default) and `after-hours` (warm and dark), and
+- Three themes, `classic` (the default) and `after-hours` (warm) for dark
+  terminals and `light` for light ones, and
   a switch for each highlight: see Settings.
 
 Code blocks, plain quotes, HTML and anything else are left to Claude Code.
@@ -66,7 +67,7 @@ Everything is a row in `/config` (search for `claudecolors`):
 | Row | What it does |
 |---|---|
 | Enabled | The whole mod. Off hands every reply back to Claude Code's own look. |
-| Theme | `classic` (default) or `after-hours`. |
+| Theme | `classic` (default), `after-hours`, or `light` for a light background. |
 | Verified / Inferred / Unknown | Put a colored bar beside each finding and color those headings. |
 | Decision card | Draw `[!DECISION]` as a tinted card with choices. |
 | Callout boxes | Draw the other `[!…]` callouts as boxes with a title bar. |
@@ -81,7 +82,7 @@ A highlight that is off falls back to Claude Code's normal look for that part
 of the reply. Changes apply at once.
 
 Shortcuts: `/colors setup` (see Setup), `/colors` says what is on, `/colors off` and `/colors on` flip
-Enabled, and `/colors theme classic` or `/colors theme after-hours` sets the
+Enabled, and `/colors theme classic`, `after-hours` or `light` sets the
 theme. `/plugin` can disable or uninstall the mod.
 
 ## Known limit

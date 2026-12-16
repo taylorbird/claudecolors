@@ -349,3 +349,12 @@ test('setup: the line leaves out highlights that are off', { options: { callouts
   expect(fills[0]).not.toContain('- [ ]')
   expect(fills[0]).toContain('[!DECISION]')
 })
+
+test('light theme: fills are pale and band text is white', { options: { theme: 'light' } }, async ($, on) => {
+  engineDraws(on)
+  const ui = await mount($, '# Top\n\n> [!DECISION]\n> Which?')
+  const fills = (await ui.findAll({ type: 'Box' })).map(b => b.props.backgroundColor).filter(Boolean)
+  expect(fills).toEqual(['#1d4ed8', '#ecdaed'])
+  expect((await ui.find({ type: 'Text', text: /^TOP$/ }))?.props.color).toBe('#ffffff')
+  await ui.unmount()
+})
